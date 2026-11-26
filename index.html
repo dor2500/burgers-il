@@ -8,6 +8,19 @@
     name="description"
     content="רשימת ההמבורגרים שעברו סקירה ואישור מאת BURGERS.IL — מסעדות מומלצות בישראל ובעולם עם קישורים לסקירות וידאו באינסטגרם."
   />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="BURGERS.IL — מדריך ההמבורגרים המאושרים" />
+  <meta
+    property="og:description"
+    content="רשימת ההמבורגרים שעברו סקירה ואישור מאת BURGERS.IL — מסעדות מומלצות בישראל ובעולם עם סקירות וידאו באינסטגרם."
+  />
+  <meta property="og:url" content="https://dor2500.github.io/burgers-il/" />
+  <meta name="theme-color" content="#0F0F0F" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231E1E1E'/%3E%3Cpath d='M14 27C14 18.7 22 13 32 13C42 13 50 18.7 50 27H14Z' fill='%23F59E0B'/%3E%3Crect x='13' y='32' width='38' height='8' rx='4' fill='%2378350F' stroke='%23EA580C' stroke-width='2'/%3E%3Cpath d='M15 43H49V46.5C49 49.5 46.5 52 43.5 52H20.5C17.5 52 15 49.5 15 46.5V43Z' fill='%23D97706'/%3E%3C/svg%3E"
+  />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -24,22 +37,17 @@
         <div class="brand-badge" aria-hidden="true">
           <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect width="64" height="64" rx="18" fill="#1E1E1E" stroke="#F59E0B" stroke-width="2" />
-            <!-- Top Bun -->
             <path d="M14 27C14 18.7157 22.0589 13 32 13C41.9411 13 50 18.7157 50 27H14Z" fill="#F59E0B" />
             <circle cx="24" cy="20" r="1.4" fill="#FEF3C7" />
             <circle cx="32" cy="18" r="1.4" fill="#FEF3C7" />
             <circle cx="40" cy="20.5" r="1.4" fill="#FEF3C7" />
             <circle cx="28.5" cy="23" r="1.2" fill="#FEF3C7" />
             <circle cx="36" cy="23" r="1.2" fill="#FEF3C7" />
-            <!-- Lettuce / Sauce -->
             <path d="M13 30.5C15.5 28.5 18.5 32.5 21 30.5C23.5 28.5 26.5 32.5 29 30.5C31.5 28.5 34.5 32.5 37 30.5C39.5 28.5 42.5 32.5 45 30.5C47.5 28.5 49.5 31 51 30.5" stroke="#22C55E" stroke-width="3" stroke-linecap="round" />
-            <!-- Cheddar & Patty -->
             <rect x="13" y="33" width="38" height="7" rx="3.5" fill="#78350F" stroke="#EA580C" stroke-width="1.5" />
             <path d="M22 33L28 38.5L34 33" fill="#FBBF24" />
             <path d="M36 33L42 38L47 33" fill="#FBBF24" />
-            <!-- Ketchup Drip -->
             <path d="M16 40.5H48" stroke="#DC2626" stroke-width="2.5" stroke-linecap="round" />
-            <!-- Bottom Bun -->
             <path d="M15 43H49V46.5C49 49.5376 46.5376 52 43.5 52H20.5C17.4624 52 15 49.5376 15 46.5V43Z" fill="#D97706" />
           </svg>
         </div>
@@ -69,37 +77,60 @@
           </div>
         </div>
 
-        <button type="button" id="random-picker-btn" class="btn-random">
-          <span class="btn-random-icon" aria-hidden="true">🎲</span>
-          <span>הגרל לי המבורגר</span>
-        </button>
+        <div class="hero-cta-group">
+          <button type="button" id="random-picker-btn" class="btn-random">
+            <span class="btn-random-icon" aria-hidden="true">🎲</span>
+            <span>הגרל לי המבורגר</span>
+          </button>
+          <button type="button" id="share-site-btn" class="btn-share-site" title="שתף או העתק את קישור האתר">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M8.684 13.342C8.886 12.938 9 12.482 9 12C9 11.518 8.886 11.062 8.684 10.658M8.684 13.342L15.316 17.658M8.684 13.342C8.202 14.324 7.19 15 6 15C4.343 15 3 13.657 3 12C3 10.343 4.343 9 6 9C7.19 9 8.202 9.676 8.684 10.658M15.316 6.342L8.684 10.658M15.316 6.342C15.798 7.324 16.81 8 18 8C19.657 8 21 6.657 21 5C21 3.343 19.657 2 18 2C16.343 2 15 3.343 15 5C15 5.482 15.114 5.938 15.316 6.342ZM15.316 17.658C15.114 18.062 15 18.518 15 19C15 20.657 16.343 22 18 22C19.657 22 21 20.657 21 19C21 17.343 19.657 16 18 16C16.81 16 15.798 16.676 15.316 17.658Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>שתף אתר</span>
+          </button>
+        </div>
       </div>
     </div>
   </header>
 
   <section class="controls-bar" aria-label="חיפוש וסינון מסעדות">
     <div class="container controls-inner">
-      <div class="search-wrapper">
-        <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M21 21L16.65 16.65M19 11C19 15.4183 15.4183 19 11 19C6.58172 19 3 15.4183 3 11C3 6.58172 6.58172 3 11 3C15.4183 3 19 6.58172 19 11Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-        <input
-          type="search"
-          id="search-input"
-          class="search-input"
-          placeholder="חיפוש לפי שם מסעדה או עיר (למשל: חיפה, ויטרינה, פראג...)"
-          autocomplete="off"
-          aria-label="חיפוש לפי שם מסעדה או עיר"
-        />
-        <button
-          type="button"
-          id="clear-search-btn"
-          class="clear-search-btn"
-          aria-label="נקה חיפוש"
-          hidden
-        >
-          ✕
-        </button>
+      <div class="search-toolbar">
+        <div class="search-wrapper">
+          <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M21 21L16.65 16.65M19 11C19 15.4183 15.4183 19 11 19C6.58172 19 3 15.4183 3 11C3 6.58172 6.58172 3 11 3C15.4183 3 19 6.58172 19 11Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <input
+            type="search"
+            id="search-input"
+            class="search-input"
+            placeholder="חיפוש לפי שם מסעדה או עיר (למשל: חיפה, ויטרינה, פראג...)"
+            autocomplete="off"
+            aria-label="חיפוש לפי שם מסעדה או עיר"
+          />
+          <button
+            type="button"
+            id="clear-search-btn"
+            class="clear-search-btn"
+            aria-label="נקה חיפוש"
+            hidden
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="toolbar-actions">
+          <button type="button" id="favorites-filter-btn" class="tool-chip" aria-pressed="false">
+            <span class="fav-heart" aria-hidden="true">♥</span>
+            <span>מועדפים</span>
+            <span id="favorites-count" class="tab-count">0</span>
+          </button>
+
+          <button type="button" id="sort-toggle-btn" class="tool-chip" aria-pressed="false" title="מיון לפי א-ת">
+            <span aria-hidden="true">⇅</span>
+            <span id="sort-label">מיון: מקורי</span>
+          </button>
+        </div>
       </div>
 
       <nav class="region-tabs" id="region-tabs" aria-label="סינון לפי אזור"></nav>
@@ -144,6 +175,14 @@
       </div>
     </div>
   </div>
+
+  <!-- Back to top -->
+  <button type="button" id="back-to-top-btn" class="back-to-top" aria-label="חזרה למעלה" hidden>
+    ↑
+  </button>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script type="module" src="app.js"></script>
 </body>

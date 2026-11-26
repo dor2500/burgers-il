@@ -1,5 +1,7 @@
 import { BURGER_IMAGES, REGIONS, RESTAURANTS } from "./data/restaurants.js";
 
+const FAVORITES_KEY = "burgers_il_favorites_v1";
+
 // Inline SVG fallback data URI so zero cards ever show a broken image icon
 const FALLBACK_BURGER_SVG =
   "data:image/svg+xml;charset=UTF-8," +
@@ -30,15 +32,47 @@ const INSTAGRAM_ICON = `
   </svg>
 `;
 
+const COPY_ICON = `
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="9" y="9" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="2" />
+    <path d="M5 15H4.5C3.11929 15 2 13.8807 2 12.5V4.5C2 3.11929 3.11929 2 4.5 2H12.5C13.8807 2 15 3.11929 15 4.5V5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+  </svg>
+`;
+
+function loadFavorites() {
+  try {
+    const raw = localStorage.getItem(FAVORITES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveFavorites(favSet) {
+  try {
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favSet]));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
 const state = {
   region: "all",
   subCategory: "all",
-  query: ""
+  query: "",
+  onlyFavorites: false,
+  sortAlpha: false,
+  favorites: loadFavorites()
 };
 
 const els = {
   totalCount: document.getElementById("total-count"),
   filteredCount: document.getElementById("filtered-count"),
+  favoritesCount: document.getElementById("favorites-count"),
+  favoritesFilterBtn: document.getElementById("favorites-filter-btn"),
+  sortToggleBtn: document.getElementById("sort-toggle-btn"),
+  sortLabel: document.getElementById("sort-label"),
   searchInput: document.getElementById("search-input"),
   clearSearchBtn: document.getElementById("clear-search-btn"),
   regionTabs: document.getElementById("region-tabs"),
@@ -46,11 +80,35 @@ const els = {
   subfilterPills: document.getElementById("subfilter-pills"),
   grid: document.getElementById("restaurants-grid"),
   randomBtn: document.getElementById("random-picker-btn"),
+  shareSiteBtn: document.getElementById("share-site-btn"),
   modal: document.getElementById("random-modal"),
   modalBody: document.getElementById("modal-body"),
   modalCloseBtn: document.getElementById("modal-close-btn"),
-  rerollBtn: document.getElementById("reroll-btn")
+  rerollBtn: document.getElementById("reroll-btn"),
+  backToTopBtn: document.getElementById("back-to-top-btn"),
+  toast: document.getElementById("toast")
 };
+
+let toastTimer = null;
+let rouletteTimer = null;
+
+function showToast(message) {
+  els.toast.textContent = message;
+  els.toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    els.toast.hidden = true;
+  }, 2400);
+}
+
+async function copyText(text, successMsg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(successMsg);
+  } catch {
+    showToast("לא ניתן להעתיק אוטומטית בדפדפן זה");
+  }
+}
 
 function getRegionCount(regionId) {
   if (regionId === "all") return RESTAURANTS.length;
@@ -60,7 +118,11 @@ function getRegionCount(regionId) {
 function getFilteredRestaurants() {
   const normalizedQuery = state.query.trim().toLowerCase();
 
-  return RESTAURANTS.filter((item) => {
+  const filtered = RESTAURANTS.filter((item) => {
+    if (state.onlyFavorites && !state.favorites.has(item.id)) {
+      return false;
+    }
+
     if (state.region !== "all" && item.regionId !== state.region) {
       return false;
     }
@@ -80,15 +142,34 @@ function getFilteredRestaurants() {
 
     return true;
   });
+
+  if (state.sortAlpha) {
+    return [...filtered].sort((a, b) => a.name.localeCompare(b.name, "he"));
+  }
+
+  return filtered;
 }
 
 function getImageForIndex(index) {
   return BURGER_IMAGES[index % BURGER_IMAGES.length];
 }
 
+function toggleFavorite(id) {
+  if (state.favorites.has(id)) {
+    state.favorites.delete(id);
+    showToast("הוסר מהמועדפים");
+  } else {
+    state.favorites.add(id);
+    showToast("נוסף למועדפים ♥");
+  }
+  saveFavorites(state.favorites);
+  render();
+}
+
 function createCardElement(restaurant, imageIndex) {
   const card = document.createElement("article");
   card.className = "restaurant-card";
+  const isFav = state.favorites.has(restaurant.id);
 
   const subBadgeHtml = restaurant.subCategory
     ? `<span class="badge-sub ${
@@ -106,8 +187,19 @@ function createCardElement(restaurant, imageIndex) {
       />
       <div class="card-media-overlay" aria-hidden="true"></div>
       <div class="card-badges">
-        <span class="badge-region">${escapeHtml(restaurant.regionLabel)}</span>
-        ${subBadgeHtml}
+        <div class="card-badges-right">
+          <span class="badge-region">${escapeHtml(restaurant.regionLabel)}</span>
+          ${subBadgeHtml}
+        </div>
+        <button
+          type="button"
+          class="btn-fav${isFav ? " is-saved" : ""}"
+          aria-label="${isFav ? "הסר מהמועדפים" : "שמור למועדפים"}"
+          aria-pressed="${isFav}"
+          title="${isFav ? "הסר מהמועדפים" : "שמור למועדפים"}"
+        >
+          ♥
+        </button>
       </div>
     </div>
     <div class="card-body">
@@ -126,6 +218,14 @@ function createCardElement(restaurant, imageIndex) {
           ${INSTAGRAM_ICON}
           <span>צפו בסקירה באינסטגרם</span>
         </a>
+        <button
+          type="button"
+          class="btn-copy-link"
+          aria-label="העתק קישור לריל"
+          title="העתק קישור לריל"
+        >
+          ${COPY_ICON}
+        </button>
       </div>
     </div>
   `;
@@ -135,6 +235,14 @@ function createCardElement(restaurant, imageIndex) {
     if (img.src !== FALLBACK_BURGER_SVG) {
       img.src = FALLBACK_BURGER_SVG;
     }
+  });
+
+  card.querySelector(".btn-fav").addEventListener("click", () => {
+    toggleFavorite(restaurant.id);
+  });
+
+  card.querySelector(".btn-copy-link").addEventListener("click", () => {
+    copyText(restaurant.reelUrl, "קישור הסקירה הועתק!");
   });
 
   return card;
@@ -177,11 +285,26 @@ function updateSubfilterPills() {
 }
 
 function renderEmptyState() {
-  const isEmptyRegion = state.region === "jerusalem" && !state.query.trim();
+  const isEmptyRegion = state.region === "jerusalem" && !state.query.trim() && !state.onlyFavorites;
   const wrapper = document.createElement("div");
   wrapper.className = "empty-state";
 
-  if (isEmptyRegion) {
+  if (state.onlyFavorites && state.favorites.size === 0) {
+    wrapper.innerHTML = `
+      <div class="empty-state-icon" aria-hidden="true">♥</div>
+      <h2 class="empty-state-title">עדיין לא שמרתם מסעדות במועדפים</h2>
+      <p class="empty-state-text">
+        לחצו על כפתור הלב ♥ בכל כרטיס מסעדה כדי לבנות את רשימת ההמבורגרים האישית שלכם.
+      </p>
+      <button type="button" class="btn-reset" id="empty-show-all-btn">חזרה לכל המסעדות</button>
+    `;
+    wrapper.querySelector("#empty-show-all-btn").addEventListener("click", () => {
+      state.onlyFavorites = false;
+      els.favoritesFilterBtn.classList.remove("is-active");
+      els.favoritesFilterBtn.setAttribute("aria-pressed", "false");
+      render();
+    });
+  } else if (isEmptyRegion) {
     wrapper.innerHTML = `
       <div class="empty-state-icon" aria-hidden="true">🍔</div>
       <h2 class="empty-state-title">בקרוב יעלו המלצות לאזור זה 🍔</h2>
@@ -208,8 +331,11 @@ function renderEmptyState() {
       state.query = "";
       state.region = "all";
       state.subCategory = "all";
+      state.onlyFavorites = false;
       els.searchInput.value = "";
       els.clearSearchBtn.hidden = true;
+      els.favoritesFilterBtn.classList.remove("is-active");
+      els.favoritesFilterBtn.setAttribute("aria-pressed", "false");
       updateSubfilterPills();
       renderRegionTabs();
       render();
@@ -224,6 +350,7 @@ function render() {
 
   els.totalCount.textContent = String(RESTAURANTS.length);
   els.filteredCount.textContent = String(filtered.length);
+  els.favoritesCount.textContent = String(state.favorites.size);
   els.subfilterBar.hidden = state.region !== "usa-canada";
 
   els.grid.innerHTML = "";
@@ -247,21 +374,45 @@ function pickRandomRestaurant() {
   const chosen = pool[Math.floor(Math.random() * pool.length)];
   const originalIndex = RESTAURANTS.indexOf(chosen);
 
-  els.modalBody.innerHTML = "";
-
-  if (filtered.length === 0) {
-    const note = document.createElement("p");
-    note.className = "modal-note";
-    note.textContent = "האזור המסונן ריק כרגע — הוגרלה מסעדה מכלל המאגר:";
-    els.modalBody.appendChild(note);
-  }
-
-  els.modalBody.appendChild(createCardElement(chosen, originalIndex));
+  clearInterval(rouletteTimer);
   els.modal.hidden = false;
   document.body.style.overflow = "hidden";
+
+  let ticks = 0;
+  const maxTicks = 6;
+  els.modalBody.innerHTML = `
+    <div class="roulette-box">
+      <div class="roulette-emoji" aria-hidden="true">🍔</div>
+      <div class="roulette-name" id="roulette-name">${escapeHtml(pool[0].name)}</div>
+    </div>
+  `;
+
+  rouletteTimer = setInterval(() => {
+    ticks += 1;
+    const preview = pool[Math.floor(Math.random() * pool.length)];
+    const nameEl = document.getElementById("roulette-name");
+    if (nameEl) {
+      nameEl.textContent = preview.name;
+    }
+
+    if (ticks >= maxTicks) {
+      clearInterval(rouletteTimer);
+      els.modalBody.innerHTML = "";
+
+      if (filtered.length === 0) {
+        const note = document.createElement("p");
+        note.className = "modal-note";
+        note.textContent = "האזור המסונן ריק כרגע — הוגרלה מסעדה מכלל המאגר:";
+        els.modalBody.appendChild(note);
+      }
+
+      els.modalBody.appendChild(createCardElement(chosen, originalIndex));
+    }
+  }, 70);
 }
 
 function closeModal() {
+  clearInterval(rouletteTimer);
   els.modal.hidden = true;
   document.body.style.overflow = "";
 }
@@ -290,12 +441,44 @@ function initEvents() {
     render();
   });
 
+  els.favoritesFilterBtn.addEventListener("click", () => {
+    state.onlyFavorites = !state.onlyFavorites;
+    els.favoritesFilterBtn.classList.toggle("is-active", state.onlyFavorites);
+    els.favoritesFilterBtn.setAttribute("aria-pressed", String(state.onlyFavorites));
+    render();
+  });
+
+  els.sortToggleBtn.addEventListener("click", () => {
+    state.sortAlpha = !state.sortAlpha;
+    els.sortToggleBtn.classList.toggle("is-sorted", state.sortAlpha);
+    els.sortToggleBtn.setAttribute("aria-pressed", String(state.sortAlpha));
+    els.sortLabel.textContent = state.sortAlpha ? "מיון: א-ת" : "מיון: מקורי";
+    render();
+  });
+
   els.subfilterPills.addEventListener("click", (event) => {
     const pill = event.target.closest(".subfilter-pill");
     if (!pill) return;
     state.subCategory = pill.dataset.sub;
     updateSubfilterPills();
     render();
+  });
+
+  els.shareSiteBtn.addEventListener("click", async () => {
+    const siteUrl = "https://dor2500.github.io/burgers-il/";
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "BURGERS.IL — מדריך ההמבורגרים המאושרים",
+          text: "רשימת ההמבורגרים שעברו סקירה ואישור מאת BURGERS.IL 🍔",
+          url: siteUrl
+        });
+        return;
+      } catch {
+        // Fallback to clipboard copy if share was cancelled or unsupported
+      }
+    }
+    copyText(siteUrl, "הקישור לאתר הועתק!");
   });
 
   els.randomBtn.addEventListener("click", pickRandomRestaurant);
@@ -312,6 +495,18 @@ function initEvents() {
     if (event.key === "Escape" && !els.modal.hidden) {
       closeModal();
     }
+  });
+
+  window.addEventListener(
+    "scroll",
+    () => {
+      els.backToTopBtn.hidden = window.scrollY < 420;
+    },
+    { passive: true }
+  );
+
+  els.backToTopBtn.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 }
 
