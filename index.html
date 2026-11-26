@@ -15,11 +15,11 @@
     content="רשימת ההמבורגרים שעברו סקירה ואישור מאת BURGERS.IL — מסעדות מומלצות בישראל ובעולם עם סקירות וידאו באינסטגרם."
   />
   <meta property="og:url" content="https://dor2500.github.io/burgers-il/" />
-  <meta name="theme-color" content="#0F0F0F" />
+  <meta name="theme-color" content="#09090B" />
   <link
     rel="icon"
     type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231E1E1E'/%3E%3Cpath d='M14 27C14 18.7 22 13 32 13C42 13 50 18.7 50 27H14Z' fill='%23F59E0B'/%3E%3Crect x='13' y='32' width='38' height='8' rx='4' fill='%2378350F' stroke='%23EA580C' stroke-width='2'/%3E%3Cpath d='M15 43H49V46.5C49 49.5 46.5 52 43.5 52H20.5C17.5 52 15 49.5 15 46.5V43Z' fill='%23D97706'/%3E%3C/svg%3E"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2318181B'/%3E%3Cpath d='M14 27C14 18.7 22 13 32 13C42 13 50 18.7 50 27H14Z' fill='%23F59E0B'/%3E%3Crect x='13' y='32' width='38' height='8' rx='4' fill='%2378350F' stroke='%23EA580C' stroke-width='2'/%3E%3Cpath d='M15 43H49V46.5C49 49.5 46.5 52 43.5 52H20.5C17.5 52 15 49.5 15 46.5V43Z' fill='%23D97706'/%3E%3C/svg%3E"
   />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,33 +31,44 @@
 </head>
 <body>
   <header class="hero">
+    <canvas id="ember-canvas" class="ember-canvas" aria-hidden="true"></canvas>
     <div class="hero-glow" aria-hidden="true"></div>
+    <div class="hero-grid-pattern" aria-hidden="true"></div>
+
     <div class="container hero-inner">
       <div class="brand-lockup">
-        <div class="brand-badge" aria-hidden="true">
-          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="64" height="64" rx="18" fill="#1E1E1E" stroke="#F59E0B" stroke-width="2" />
-            <path d="M14 27C14 18.7157 22.0589 13 32 13C41.9411 13 50 18.7157 50 27H14Z" fill="#F59E0B" />
-            <circle cx="24" cy="20" r="1.4" fill="#FEF3C7" />
-            <circle cx="32" cy="18" r="1.4" fill="#FEF3C7" />
-            <circle cx="40" cy="20.5" r="1.4" fill="#FEF3C7" />
-            <circle cx="28.5" cy="23" r="1.2" fill="#FEF3C7" />
-            <circle cx="36" cy="23" r="1.2" fill="#FEF3C7" />
-            <path d="M13 30.5C15.5 28.5 18.5 32.5 21 30.5C23.5 28.5 26.5 32.5 29 30.5C31.5 28.5 34.5 32.5 37 30.5C39.5 28.5 42.5 32.5 45 30.5C47.5 28.5 49.5 31 51 30.5" stroke="#22C55E" stroke-width="3" stroke-linecap="round" />
-            <rect x="13" y="33" width="38" height="7" rx="3.5" fill="#78350F" stroke="#EA580C" stroke-width="1.5" />
-            <path d="M22 33L28 38.5L34 33" fill="#FBBF24" />
-            <path d="M36 33L42 38L47 33" fill="#FBBF24" />
-            <path d="M16 40.5H48" stroke="#DC2626" stroke-width="2.5" stroke-linecap="round" />
-            <path d="M15 43H49V46.5C49 49.5376 46.5376 52 43.5 52H20.5C17.4624 52 15 49.5376 15 46.5V43Z" fill="#D97706" />
-          </svg>
+        <div class="brand-badge-wrap">
+          <div class="brand-badge" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="64" height="64" rx="18" fill="#18181B" stroke="url(#badgeGrad)" stroke-width="2.2" />
+              <defs>
+                <linearGradient id="badgeGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#F59E0B" />
+                  <stop offset="0.5" stop-color="#EA580C" />
+                  <stop offset="1" stop-color="#DC2626" />
+                </linearGradient>
+              </defs>
+              <path d="M14 27C14 18.7157 22.0589 13 32 13C41.9411 13 50 18.7157 50 27H14Z" fill="#F59E0B" />
+              <circle cx="24" cy="20" r="1.4" fill="#FEF3C7" />
+              <circle cx="32" cy="18" r="1.4" fill="#FEF3C7" />
+              <circle cx="40" cy="20.5" r="1.4" fill="#FEF3C7" />
+              <circle cx="28.5" cy="23" r="1.2" fill="#FEF3C7" />
+              <circle cx="36" cy="23" r="1.2" fill="#FEF3C7" />
+              <path d="M13 30.5C15.5 28.5 18.5 32.5 21 30.5C23.5 28.5 26.5 32.5 29 30.5C31.5 28.5 34.5 32.5 37 30.5C39.5 28.5 42.5 32.5 45 30.5C47.5 28.5 49.5 31 51 30.5" stroke="#22C55E" stroke-width="3" stroke-linecap="round" />
+              <rect x="13" y="33" width="38" height="7" rx="3.5" fill="#78350F" stroke="#EA580C" stroke-width="1.5" />
+              <path d="M22 33L28 38.5L34 33" fill="#FBBF24" />
+              <path d="M36 33L42 38L47 33" fill="#FBBF24" />
+              <path d="M16 40.5H48" stroke="#DC2626" stroke-width="2.5" stroke-linecap="round" />
+              <path d="M15 43H49V46.5C49 49.5376 46.5376 52 43.5 52H20.5C17.4624 52 15 49.5376 15 46.5V43Z" fill="#D97706" />
+            </svg>
+          </div>
         </div>
+
         <div class="brand-text">
           <div class="brand-title-row">
             <h1 class="brand-name" dir="ltr">BURGERS.IL</h1>
             <span class="verified-pill">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M9 12.75L11.25 15L15 9.75M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+              <span class="pulse-dot" aria-hidden="true"></span>
               מאושר ונסקר
             </span>
           </div>
@@ -68,11 +79,11 @@
       <div class="hero-actions">
         <div class="stats-bar" aria-live="polite">
           <div class="stat-chip">
-            <span class="stat-label">סה״כ מאושרים:</span>
+            <span class="stat-label">סה״כ מאושרים</span>
             <strong id="total-count" class="stat-value">0</strong>
           </div>
           <div class="stat-chip stat-chip--accent">
-            <span class="stat-label">מוצגים כעת:</span>
+            <span class="stat-label">מוצגים כעת</span>
             <strong id="filtered-count" class="stat-value">0</strong>
           </div>
         </div>
@@ -104,9 +115,9 @@
             type="search"
             id="search-input"
             class="search-input"
-            placeholder="חיפוש לפי שם מסעדה או עיר (למשל: חיפה, ויטרינה, פראג...)"
+            placeholder="חיפוש לפי שם מסעדה, עיר או סגנון (למשל: סמאש, חיפה, ויטרינה...)"
             autocomplete="off"
-            aria-label="חיפוש לפי שם מסעדה או עיר"
+            aria-label="חיפוש לפי שם מסעדה, עיר או סגנון"
           />
           <button
             type="button"
@@ -134,6 +145,8 @@
       </div>
 
       <nav class="region-tabs" id="region-tabs" aria-label="סינון לפי אזור"></nav>
+
+      <div class="category-chips-row" id="category-chips" aria-label="סינון לפי קטגוריה"></div>
     </div>
   </section>
 
@@ -162,6 +175,7 @@
   <!-- Random Burger Picker Modal -->
   <div id="random-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
     <div class="modal-card">
+      <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
       <button type="button" id="modal-close-btn" class="modal-close" aria-label="סגור חלון">✕</button>
       <div class="modal-header">
         <span class="modal-kicker">הבחירה האקראית שלך</span>
@@ -176,12 +190,10 @@
     </div>
   </div>
 
-  <!-- Back to top -->
   <button type="button" id="back-to-top-btn" class="back-to-top" aria-label="חזרה למעלה" hidden>
     ↑
   </button>
 
-  <!-- Toast notification -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script type="module" src="app.js"></script>

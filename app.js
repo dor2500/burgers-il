@@ -2,7 +2,17 @@ import { BURGER_IMAGES, REGIONS, RESTAURANTS } from "./data/restaurants.js";
 
 const FAVORITES_KEY = "burgers_il_favorites_v1";
 
-// Inline SVG fallback data URI so zero cards ever show a broken image icon
+const CATEGORY_META = {
+  "סמאש בורגר": { icon: "🔥", cls: "cat-tag--smash" },
+  "בורגר קלאסי": { icon: "🍔", cls: "" },
+  "רשת": { icon: "🏪", cls: "cat-tag--chain" },
+  "קריספי צ׳יקן": { icon: "🍗", cls: "cat-tag--chicken" },
+  "פודטראק": { icon: "🚚", cls: "cat-tag--truck" },
+  "דיינר": { icon: "🇺🇸", cls: "cat-tag--diner" },
+  "מדריך עיר": { icon: "🗺️", cls: "" },
+  "חו״ל": { icon: "✈️", cls: "" }
+};
+
 const FALLBACK_BURGER_SVG =
   "data:image/svg+xml;charset=UTF-8," +
   encodeURIComponent(`
@@ -59,6 +69,7 @@ function saveFavorites(favSet) {
 
 const state = {
   region: "all",
+  category: "all",
   subCategory: "all",
   query: "",
   onlyFavorites: false,
@@ -76,6 +87,7 @@ const els = {
   searchInput: document.getElementById("search-input"),
   clearSearchBtn: document.getElementById("clear-search-btn"),
   regionTabs: document.getElementById("region-tabs"),
+  categoryChips: document.getElementById("category-chips"),
   subfilterBar: document.getElementById("subfilter-bar"),
   subfilterPills: document.getElementById("subfilter-pills"),
   grid: document.getElementById("restaurants-grid"),
@@ -85,8 +97,10 @@ const els = {
   modalBody: document.getElementById("modal-body"),
   modalCloseBtn: document.getElementById("modal-close-btn"),
   rerollBtn: document.getElementById("reroll-btn"),
+  confettiLayer: document.getElementById("confetti-layer"),
   backToTopBtn: document.getElementById("back-to-top-btn"),
-  toast: document.getElementById("toast")
+  toast: document.getElementById("toast"),
+  emberCanvas: document.getElementById("ember-canvas")
 };
 
 let toastTimer = null;
@@ -127,6 +141,10 @@ function getFilteredRestaurants() {
       return false;
     }
 
+    if (state.category !== "all" && !(item.categories || []).includes(state.category)) {
+      return false;
+    }
+
     if (
       state.region === "usa-canada" &&
       state.subCategory !== "all" &&
@@ -136,7 +154,8 @@ function getFilteredRestaurants() {
     }
 
     if (normalizedQuery) {
-      const haystack = `${item.name} ${item.city} ${item.regionLabel} ${item.subCategory || ""}`.toLowerCase();
+      const cats = (item.categories || []).join(" ");
+      const haystack = `${item.name} ${item.city} ${item.regionLabel} ${item.subCategory || ""} ${cats}`.toLowerCase();
       return haystack.includes(normalizedQuery);
     }
 
@@ -166,9 +185,19 @@ function toggleFavorite(id) {
   render();
 }
 
-function createCardElement(restaurant, imageIndex) {
+function renderCategoryBadges(categories = []) {
+  return categories
+    .map((cat) => {
+      const meta = CATEGORY_META[cat] || { icon: "🍔", cls: "" };
+      return `<span class="cat-tag ${meta.cls}"><span aria-hidden="true">${meta.icon}</span><span>${escapeHtml(cat)}</span></span>`;
+    })
+    .join("");
+}
+
+function createCardElement(restaurant, imageIndex, staggerIndex = 0) {
   const card = document.createElement("article");
   card.className = "restaurant-card";
+  card.style.setProperty("--stagger", String(Math.min(staggerIndex, 12)));
   const isFav = state.favorites.has(restaurant.id);
 
   const subBadgeHtml = restaurant.subCategory
@@ -208,6 +237,9 @@ function createCardElement(restaurant, imageIndex) {
         <span aria-hidden="true">📍</span>
         <span>${escapeHtml(restaurant.city)}</span>
       </div>
+      <div class="card-categories">
+        ${renderCategoryBadges(restaurant.categories)}
+      </div>
       <div class="card-actions">
         <a
           class="btn-reel"
@@ -229,6 +261,13 @@ function createCardElement(restaurant, imageIndex) {
       </div>
     </div>
   `;
+
+  // Pointer-tracking spotlight
+  card.addEventListener("pointermove", (e) => {
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+    card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+  });
 
   const img = card.querySelector(".card-img");
   img.addEventListener("error", () => {
@@ -277,6 +316,31 @@ function renderRegionTabs() {
   });
 }
 
+function renderCategoryChips() {
+  const allCategories = ["all", ...Object.keys(CATEGORY_META)];
+  els.categoryChips.innerHTML = "";
+
+  allCategories.forEach((cat) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `cat-filter-chip${state.category === cat ? " is-active" : ""}`;
+    if (cat === "all") {
+      btn.innerHTML = `<span>✨ כל הסגנונות</span>`;
+    } else {
+      const meta = CATEGORY_META[cat];
+      btn.innerHTML = `<span aria-hidden="true">${meta.icon}</span><span>${escapeHtml(cat)}</span>`;
+    }
+
+    btn.addEventListener("click", () => {
+      state.category = cat;
+      renderCategoryChips();
+      render();
+    });
+
+    els.categoryChips.appendChild(btn);
+  });
+}
+
 function updateSubfilterPills() {
   const pills = els.subfilterPills.querySelectorAll(".subfilter-pill");
   pills.forEach((pill) => {
@@ -285,7 +349,8 @@ function updateSubfilterPills() {
 }
 
 function renderEmptyState() {
-  const isEmptyRegion = state.region === "jerusalem" && !state.query.trim() && !state.onlyFavorites;
+  const isEmptyRegion =
+    state.region === "jerusalem" && !state.query.trim() && !state.onlyFavorites && state.category === "all";
   const wrapper = document.createElement("div");
   wrapper.className = "empty-state";
 
@@ -323,13 +388,14 @@ function renderEmptyState() {
       <div class="empty-state-icon" aria-hidden="true">🔍</div>
       <h2 class="empty-state-title">לא נמצאו מסעדות תואמות</h2>
       <p class="empty-state-text">
-        נסו לחפש שם מסעדה או עיר אחרת, או לאפס את הסינון הנוכחי.
+        נסו לחפש שם מסעדה, עיר או קטגוריה אחרת, או לאפס את הסינון הנוכחי.
       </p>
       <button type="button" class="btn-reset" id="empty-reset-btn">אפס חיפוש וסינון</button>
     `;
     wrapper.querySelector("#empty-reset-btn").addEventListener("click", () => {
       state.query = "";
       state.region = "all";
+      state.category = "all";
       state.subCategory = "all";
       state.onlyFavorites = false;
       els.searchInput.value = "";
@@ -338,6 +404,7 @@ function renderEmptyState() {
       els.favoritesFilterBtn.setAttribute("aria-pressed", "false");
       updateSubfilterPills();
       renderRegionTabs();
+      renderCategoryChips();
       render();
     });
   }
@@ -361,11 +428,26 @@ function render() {
   }
 
   const fragment = document.createDocumentFragment();
-  filtered.forEach((restaurant) => {
+  filtered.forEach((restaurant, idx) => {
     const originalIndex = RESTAURANTS.indexOf(restaurant);
-    fragment.appendChild(createCardElement(restaurant, originalIndex));
+    fragment.appendChild(createCardElement(restaurant, originalIndex, idx));
   });
   els.grid.appendChild(fragment);
+}
+
+function launchConfetti() {
+  if (!els.confettiLayer) return;
+  els.confettiLayer.innerHTML = "";
+  const colors = ["#F59E0B", "#EA580C", "#DC2626", "#FBBF24", "#22C55E"];
+
+  for (let i = 0; i < 28; i += 1) {
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    piece.style.left = `${Math.random() * 100}%`;
+    piece.style.background = colors[i % colors.length];
+    piece.style.animationDelay = `${Math.random() * 0.25}s`;
+    els.confettiLayer.appendChild(piece);
+  }
 }
 
 function pickRandomRestaurant() {
@@ -375,11 +457,12 @@ function pickRandomRestaurant() {
   const originalIndex = RESTAURANTS.indexOf(chosen);
 
   clearInterval(rouletteTimer);
+  els.confettiLayer.innerHTML = "";
   els.modal.hidden = false;
   document.body.style.overflow = "hidden";
 
   let ticks = 0;
-  const maxTicks = 6;
+  const maxTicks = 7;
   els.modalBody.innerHTML = `
     <div class="roulette-box">
       <div class="roulette-emoji" aria-hidden="true">🍔</div>
@@ -406,13 +489,15 @@ function pickRandomRestaurant() {
         els.modalBody.appendChild(note);
       }
 
-      els.modalBody.appendChild(createCardElement(chosen, originalIndex));
+      els.modalBody.appendChild(createCardElement(chosen, originalIndex, 0));
+      launchConfetti();
     }
-  }, 70);
+  }, 65);
 }
 
 function closeModal() {
   clearInterval(rouletteTimer);
+  els.confettiLayer.innerHTML = "";
   els.modal.hidden = true;
   document.body.style.overflow = "";
 }
@@ -424,6 +509,65 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function initEmberParticles() {
+  const canvas = els.emberCanvas;
+  if (!canvas || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  let width = 0;
+  let height = 0;
+  const sparks = [];
+  const sparkCount = 28;
+
+  function resize() {
+    width = canvas.width = canvas.offsetWidth;
+    height = canvas.height = canvas.offsetHeight;
+  }
+
+  function createSpark(randomY = false) {
+    return {
+      x: Math.random() * width,
+      y: randomY ? Math.random() * height : height + Math.random() * 20,
+      r: 1 + Math.random() * 2.2,
+      vy: 0.35 + Math.random() * 0.75,
+      vx: (Math.random() - 0.5) * 0.4,
+      alpha: 0.25 + Math.random() * 0.55,
+      hue: Math.random() > 0.35 ? "245, 158, 11" : "234, 88, 12"
+    };
+  }
+
+  resize();
+  for (let i = 0; i < sparkCount; i += 1) {
+    sparks.push(createSpark(true));
+  }
+
+  window.addEventListener("resize", resize, { passive: true });
+
+  function tick() {
+    ctx.clearRect(0, 0, width, height);
+    for (let i = 0; i < sparks.length; i += 1) {
+      const s = sparks[i];
+      s.y -= s.vy;
+      s.x += s.vx;
+      s.alpha -= 0.0018;
+
+      if (s.y < -10 || s.alpha <= 0) {
+        sparks[i] = createSpark(false);
+        continue;
+      }
+
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${s.hue}, ${s.alpha})`;
+      ctx.fill();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  requestAnimationFrame(tick);
 }
 
 function initEvents() {
@@ -475,7 +619,7 @@ function initEvents() {
         });
         return;
       } catch {
-        // Fallback to clipboard copy if share was cancelled or unsupported
+        // Fallback to clipboard copy
       }
     }
     copyText(siteUrl, "הקישור לאתר הועתק!");
@@ -511,5 +655,7 @@ function initEvents() {
 }
 
 renderRegionTabs();
+renderCategoryChips();
 initEvents();
+initEmberParticles();
 render();
