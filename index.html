@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BURGERS.IL — מדריך ההמבורגרים המאושרים</title>
+  <meta
+    name="description"
+    content="רשימת ההמבורגרים שעברו סקירה ואישור מאת BURGERS.IL — מסעדות מומלצות בישראל ובעולם עם קישורים לסקירות וידאו באינסטגרם."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Rubik:wght@600;700;800;900&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="container hero-inner">
+      <div class="brand-lockup">
+        <div class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="64" height="64" rx="18" fill="#1E1E1E" stroke="#F59E0B" stroke-width="2" />
+            <!-- Top Bun -->
+            <path d="M14 27C14 18.7157 22.0589 13 32 13C41.9411 13 50 18.7157 50 27H14Z" fill="#F59E0B" />
+            <circle cx="24" cy="20" r="1.4" fill="#FEF3C7" />
+            <circle cx="32" cy="18" r="1.4" fill="#FEF3C7" />
+            <circle cx="40" cy="20.5" r="1.4" fill="#FEF3C7" />
+            <circle cx="28.5" cy="23" r="1.2" fill="#FEF3C7" />
+            <circle cx="36" cy="23" r="1.2" fill="#FEF3C7" />
+            <!-- Lettuce / Sauce -->
+            <path d="M13 30.5C15.5 28.5 18.5 32.5 21 30.5C23.5 28.5 26.5 32.5 29 30.5C31.5 28.5 34.5 32.5 37 30.5C39.5 28.5 42.5 32.5 45 30.5C47.5 28.5 49.5 31 51 30.5" stroke="#22C55E" stroke-width="3" stroke-linecap="round" />
+            <!-- Cheddar & Patty -->
+            <rect x="13" y="33" width="38" height="7" rx="3.5" fill="#78350F" stroke="#EA580C" stroke-width="1.5" />
+            <path d="M22 33L28 38.5L34 33" fill="#FBBF24" />
+            <path d="M36 33L42 38L47 33" fill="#FBBF24" />
+            <!-- Ketchup Drip -->
+            <path d="M16 40.5H48" stroke="#DC2626" stroke-width="2.5" stroke-linecap="round" />
+            <!-- Bottom Bun -->
+            <path d="M15 43H49V46.5C49 49.5376 46.5376 52 43.5 52H20.5C17.4624 52 15 49.5376 15 46.5V43Z" fill="#D97706" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 class="brand-name" dir="ltr">BURGERS.IL</h1>
+            <span class="verified-pill">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M9 12.75L11.25 15L15 9.75M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              מאושר ונסקר
+            </span>
+          </div>
+          <p class="hero-subtitle">רשימת ההמבורגרים שעברו סקירה ואישור מאת BURGERS.IL</p>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <div class="stats-bar" aria-live="polite">
+          <div class="stat-chip">
+            <span class="stat-label">סה״כ מאושרים:</span>
+            <strong id="total-count" class="stat-value">0</strong>
+          </div>
+          <div class="stat-chip stat-chip--accent">
+            <span class="stat-label">מוצגים כעת:</span>
+            <strong id="filtered-count" class="stat-value">0</strong>
+          </div>
+        </div>
+
+        <button type="button" id="random-picker-btn" class="btn-random">
+          <span class="btn-random-icon" aria-hidden="true">🎲</span>
+          <span>הגרל לי המבורגר</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="controls-bar" aria-label="חיפוש וסינון מסעדות">
+    <div class="container controls-inner">
+      <div class="search-wrapper">
+        <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M21 21L16.65 16.65M19 11C19 15.4183 15.4183 19 11 19C6.58172 19 3 15.4183 3 11C3 6.58172 6.58172 3 11 3C15.4183 3 19 6.58172 19 11Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <input
+          type="search"
+          id="search-input"
+          class="search-input"
+          placeholder="חיפוש לפי שם מסעדה או עיר (למשל: חיפה, ויטרינה, פראג...)"
+          autocomplete="off"
+          aria-label="חיפוש לפי שם מסעדה או עיר"
+        />
+        <button
+          type="button"
+          id="clear-search-btn"
+          class="clear-search-btn"
+          aria-label="נקה חיפוש"
+          hidden
+        >
+          ✕
+        </button>
+      </div>
+
+      <nav class="region-tabs" id="region-tabs" aria-label="סינון לפי אזור"></nav>
+    </div>
+  </section>
+
+  <main class="container main-content">
+    <div id="subfilter-bar" class="subfilter-bar" hidden>
+      <span class="subfilter-label">סינון משני בארה״ב וקנדה:</span>
+      <div class="subfilter-pills" id="subfilter-pills">
+        <button type="button" class="subfilter-pill is-active" data-sub="all">הכל</button>
+        <button type="button" class="subfilter-pill" data-sub="הרשתות הגדולות">הרשתות הגדולות</button>
+        <button type="button" class="subfilter-pill" data-sub="מסעדות המבורגר">מסעדות המבורגר</button>
+      </div>
+    </div>
+
+    <div id="restaurants-grid" class="restaurants-grid" aria-live="polite"></div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        <strong dir="ltr">BURGERS.IL</strong> — מדריך ההמבורגרים המאושרים בישראל ובעולם 🍔
+      </p>
+      <p class="footer-note">כל הסקירות מקושרות ישירות לרילס הרשמיים באינסטגרם.</p>
+    </div>
+  </footer>
+
+  <!-- Random Burger Picker Modal -->
+  <div id="random-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-card">
+      <button type="button" id="modal-close-btn" class="modal-close" aria-label="סגור חלון">✕</button>
+      <div class="modal-header">
+        <span class="modal-kicker">הבחירה האקראית שלך</span>
+        <h2 id="modal-title" class="modal-title">היום אוכלים ב...</h2>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" id="reroll-btn" class="btn-reroll">
+          🎲 הגרל שוב
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
