@@ -31,7 +31,7 @@ import { REGION_LABELS, extractPlace, findCity, isNonBurger } from "./places.mjs
 
 const run = promisify(execFile);
 const TEASER_SECONDS = 5; // fallback when no cut point was computed
-const MAX_TEASER_SECONDS = 8; // cut points are chosen in [3.5, 8] s
+const MAX_TEASER_SECONDS = 10; // cut points: [3.5, 8] s, or up to 10 s to finish an intro line that names the place
 const FADE_S = 0.3;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const srcDir = process.argv[2];
@@ -275,6 +275,12 @@ writeFileSync(
 export const MAX_TEASER_SECONDS = ${MAX_TEASER_SECONDS};\nexport const EPISODE_TOTAL = ${chronological.length};\nexport const VIDEOS = ${JSON.stringify(entries)};\n`
 );
 writeFileSync(join(ROOT, "data", "search-index.js"), `${banner}export const SEARCH_INDEX = ${JSON.stringify(searchIndex)};\n`);
+
+// Place names per raw-file key, for scripts/cutpoints.py ("the teaser must include the place's name").
+writeFileSync(
+  join(srcDir, "names.json"),
+  JSON.stringify(Object.fromEntries(entries.filter((e) => e.named).map((e) => [curatedByCode.has(e.shortcode) ? e.id : `ig_${e.shortcode}`, e.name])))
+);
 
 const unnamed = entries.filter((e) => !e.named).length;
 const noCity = entries.filter((e) => !e.city).length;

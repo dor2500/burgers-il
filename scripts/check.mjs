@@ -95,6 +95,7 @@ try {
 }
 
 let totalBytes = 0;
+const silentTeasers = [];
 const teasers = [];
 for (const v of VIDEOS) {
   for (const key of ["teaser", "poster"]) {
@@ -106,6 +107,10 @@ for (const v of VIDEOS) {
       continue;
     }
     totalBytes += statSync(file).size;
+    if (key === "poster") {
+      const head = readFileSync(file).subarray(0, 3);
+      if (statSync(file).size < 2000 || head[0] !== 0xff || head[1] !== 0xd8) fail(`${v.id}: poster is not a valid JPEG`);
+    }
     if (key === "teaser") teasers.push([v.id, file]);
   }
 }
@@ -115,8 +120,15 @@ if (ffprobe) {
     Array.from({ length: 8 }, async () => {
       while (i < teasers.length) {
         const [id, file] = teasers[i++];
-        const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file]);
-        const d = Number.parseFloat(stdout);
+        const { stdout } = await run("ffprobe", [
+          "-v", "error", "-show_entries", "stream=codec_type:format=duration", "-of", "json", file
+        ]);
+        const probe = JSON.parse(stdout);
+        const d = Number.parseFloat(probe.format?.duration);
+        const types = (probe.streams || []).map((st) => st.codec_type);
+        if (!types.includes("video")) fail(`${id}: teaser has no video stream`);
+        if (!types.includes("audio")) silentTeasers.push(id);
+        if (!(d > 0.5)) fail(`${id}: teaser is empty (${d}s)`);
         if (!(d <= MAX_TEASER_SECONDS + 0.25)) fail(`${id}: teaser is ${d}s, longer than ${MAX_TEASER_SECONDS}s`);
         const expected = DURATION_OF.get(id);
         if (expected && Math.abs(d - expected) > 0.3) fail(`${id}: teaser is ${d}s but its cut point is ${expected}s (rebuild with --force)`);
@@ -133,6 +145,7 @@ for (const [, id] of appSource.matchAll(/getElementById\("([\w-]+)"\)/g)) {
 }
 if (!/<html[^>]+dir="rtl"/.test(html)) fail('index.html must declare dir="rtl"');
 
+if (silentTeasers.length) warnings.push(`${silentTeasers.length} teasers have no sound track (their original reels are silent): ${silentTeasers.slice(0, 8).join(", ")}…`);
 const shownWarnings = warnings.slice(0, 15);
 for (const w of shownWarnings) console.warn(`warn  ${w}`);
 if (warnings.length > shownWarnings.length) console.warn(`warn  … and ${warnings.length - shownWarnings.length} more`);

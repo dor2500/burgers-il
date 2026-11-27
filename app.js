@@ -105,6 +105,7 @@ function saveFavorites(favSet) {
 }
 
 const state = {
+  year: "all",
   region: "all",
   category: "all",
   city: "all",
@@ -142,6 +143,7 @@ const els = {
   popularSection: document.getElementById("popular-section"),
   popularTitle: document.getElementById("popular-title"),
   popularRow: document.getElementById("popular-row"),
+  yearSelect: document.getElementById("year-select"),
   rerollBtn: document.getElementById("reroll-btn"),
   confettiLayer: document.getElementById("confetti-layer"),
   backToTopBtn: document.getElementById("back-to-top-btn"),
@@ -312,6 +314,7 @@ function matchesFilters(item, { ignoreCategory = false, ignoreCity = false, igno
   if (!ignoreRegion && state.region !== "all" && item.regionId !== state.region) return false;
   if (!ignoreCategory && state.category !== "all" && !item.categories.includes(state.category)) return false;
   if (!ignoreCity && state.city !== "all" && item.city !== state.city) return false;
+  if (state.year !== "all" && !(item.reel?.uploadDate || "").startsWith(state.year)) return false;
   if (
     !ignoreRegion &&
     state.region === "usa-canada" &&
@@ -767,6 +770,7 @@ function hasActiveFilters() {
     state.region !== "all" ||
     state.category !== "all" ||
     state.city !== "all" ||
+    state.year !== "all" ||
     state.subCategory !== "all" ||
     state.onlyFavorites ||
     state.query.trim() !== ""
@@ -779,9 +783,11 @@ function resetFilters() {
     region: "all",
     category: "all",
     city: "all",
+    year: "all",
     subCategory: "all",
     onlyFavorites: false
   });
+  els.yearSelect.value = "all";
   els.searchInput.value = "";
   els.clearSearchBtn.hidden = true;
   els.favoritesFilterBtn.classList.remove("is-active");
@@ -797,12 +803,19 @@ function renderSummary(count) {
   if (state.region !== "all") parts.push(REGIONS.find((r) => r.id === state.region)?.label || "");
   if (state.query.trim()) parts.push(`״${state.query.trim()}״`);
   if (state.onlyFavorites) parts.push("מועדפים");
+  if (state.year !== "all") parts.push(state.year);
 
   els.resultsSummary.innerHTML = `
-    <span><strong>${count}</strong> מקומות${parts.length ? ` · ${parts.map(escapeHtml).join(" · ")}` : ""}</span>
-    ${hasActiveFilters() ? `<button type="button" class="btn-clear-filters">נקה סינון ✕</button>` : ""}
+    <span><strong>${count}</strong> סרטונים${parts.length ? ` · ${parts.map(escapeHtml).join(" · ")}` : ""}</span>
+    <span class="summary-actions">
+      ${count ? `<button type="button" class="btn-reels-here">▶ צפו בהם ברצף</button>` : ""}
+      ${hasActiveFilters() ? `<button type="button" class="btn-clear-filters">נקה סינון ✕</button>` : ""}
+    </span>
   `;
   els.resultsSummary.querySelector(".btn-clear-filters")?.addEventListener("click", resetFilters);
+  els.resultsSummary.querySelector(".btn-reels-here")?.addEventListener("click", () =>
+    dispatchEvent(new CustomEvent("burgers:reels", { detail: { ids: getFilteredRestaurants().map((r) => r.id) } }))
+  );
 }
 
 function renderEmptyState() {
@@ -897,8 +910,8 @@ let pageObserver = null;
 /* Shareable URL state (?q=…&cat=…&city=…&region=…&sort=… / #place-id) */
 /* ------------------------------------------------------------------ */
 
-const URL_KEYS = { q: "query", region: "region", cat: "category", city: "city", sort: "sort" };
-const URL_DEFAULTS = { query: "", region: "all", category: "all", city: "all", sort: "default" };
+const URL_KEYS = { q: "query", region: "region", cat: "category", city: "city", year: "year", sort: "sort" };
+const URL_DEFAULTS = { query: "", region: "all", category: "all", city: "all", year: "all", sort: "default" };
 
 function syncUrl() {
   const params = new URLSearchParams();
@@ -923,6 +936,24 @@ function readUrl() {
   els.searchInput.value = state.query;
   els.clearSearchBtn.hidden = !state.query;
   els.sortSelect.value = state.sort;
+  if (els.yearSelect.querySelector(`option[value="${state.year}"]`)) els.yearSelect.value = state.year;
+  else state.year = "all";
+}
+
+/** "📅 כל השנים" + one option per upload year, newest first, with counts. */
+function renderYearOptions() {
+  const counts = {};
+  RESTAURANTS.forEach((r) => {
+    const y = r.reel?.uploadDate?.slice(0, 4);
+    if (y) counts[y] = (counts[y] || 0) + 1;
+  });
+  els.yearSelect.innerHTML =
+    `<option value="all">📅 כל השנים</option>` +
+    Object.keys(counts)
+      .sort((a, b) => b - a)
+      .map((y) => `<option value="${y}">${y} (${counts[y]})</option>`)
+      .join("");
+  els.yearSelect.value = state.year;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1253,6 +1284,16 @@ function initEvents() {
     render();
   });
 
+  els.yearSelect.addEventListener("change", () => {
+    state.year = els.yearSelect.value;
+    render();
+  });
+
+  document.getElementById("reels-btn")?.addEventListener("click", () =>
+    dispatchEvent(new CustomEvent("burgers:reels", { detail: { ids: RESTAURANTS.map((r) => r.id) } }))
+  );
+  addEventListener("burgers:pause-all", () => pauseOthers(null));
+
   els.citySelect.addEventListener("change", () => {
     state.city = els.citySelect.value;
     render();
@@ -1334,6 +1375,27 @@ document.querySelectorAll("[data-ig-profile]").forEach((a) => {
   a.href = INSTAGRAM_PROFILE;
 });
 
+/** "ההמבורגר של היום": one burger place per day, the same for everyone that day. */
+function renderBurgerOfTheDay() {
+  const host = document.getElementById("burger-of-day");
+  if (!host || !RANDOM_POOL.length) return;
+  const today = new Date().toISOString().slice(0, 10);
+  let hash = 0;
+  for (const ch of today) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const pick = RANDOM_POOL[hash % RANDOM_POOL.length];
+  host.innerHTML = `
+    <button type="button" class="bod-btn">
+      <img src="${escapeHtml(pick.reel?.poster || "")}" alt="" loading="lazy" />
+      <span class="bod-text">
+        <small>🍔 ההמבורגר של היום</small>
+        <strong>${escapeHtml(pick.name)}</strong>
+        <span>📍 ${escapeHtml(pick.city || pick.regionLabel)}</span>
+      </span>
+      <span class="bod-play" aria-hidden="true">▶</span>
+    </button>`;
+  host.querySelector(".bod-btn").addEventListener("click", () => openPlace(pick));
+}
+
 /** Live numbers in the About section. */
 function fillAboutStats() {
   const views = RESTAURANTS.reduce((sum, r) => sum + (r.reel?.views || 0), 0);
@@ -1349,12 +1411,14 @@ function fillAboutStats() {
 }
 
 initEvents();
+renderYearOptions();
 initSeriesCta();
 fillAboutStats();
 readUrl();
 initEmberParticles();
 render();
 renderPopular();
+renderBurgerOfTheDay();
 
 const linkedPlace = RESTAURANTS.find((r) => `#${r.id}` === location.hash);
 if (linkedPlace) openPlace(linkedPlace);

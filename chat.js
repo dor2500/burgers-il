@@ -60,6 +60,9 @@ const COUNTRY_CITY = {
   קפריסין: "Limassol", מרוקו: "Marrakesh", אנגליה: "London", בריטניה: "London", הולנד: "Amsterdam", בלגיה: "Brussels"
 };
 
+/** Words that make a question about food / burgers (anything else without a place is off-topic). */
+const FOOD_RE = /המבורגר|בורגר|burger|סמאש|smash|אוכל|לאכול|מסעד|דיינר|צ['׳]יפס|גבינ|צ['׳]דר|בשר|בקר|קציצ|רוטב|כשר|טבעונ|צמחונ|קריספי|צ['׳]יקן|עוף|נאגטס|כנפיים|בייקון|וואגיו|אנטריקוט|לחמני|שווארמה|פיצה|סושי|קינוח|גלידה|סופגני|שייק|food|restaurant|fries|cheese|beef|chicken|steak/i;
+
 const ISRAEL_REGIONS = new Set(["north", "center", "jerusalem", "south"]);
 
 function findPlace(text) {
@@ -462,6 +465,14 @@ function webReply(q, placeName, web) {
     <p class="chat-hint">היו שם? שלחו המלצה ל-<a href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer" dir="ltr">@burgers.il</a> 🍔</p>`;
 }
 
+/** Polite "not my field" answer for questions unrelated to burgers, the channel or the site. */
+function offTopicReply(text) {
+  return `
+    <p>🙈 על זה אין לי אפשרות לעזור. אני <strong>בורגר-בוט</strong>, ואני יודע לענות רק על <strong>המבורגרים</strong>, על <strong>הסרטונים של BURGERS.IL</strong> ועל <strong>האתר</strong>.</p>
+    <p>אפשר לשאול אותי למשל: <em>״סמאש בחיפה״</em>, <em>״מה אתה חושב על דיקסי?״</em>, <em>״מה ההבדל בין סמאש לרגיל?״</em> או <em>״מה אפשר לעשות באתר?״</em></p>
+    <p class="chat-hint">אם ״${esc(text.slice(0, 40))}״ זה שם של מסעדה, שאלו ״מה אתה חושב על …?״ ואבדוק אם יש עליה סרטון.</p>`;
+}
+
 const MAX_OPINION_VIDEOS = 3;
 /** "Burger-meter": the video's overall impression as 1–5 burgers. */
 const BURGER_METER = { great: 5, good: 4, mixed: 3, bad: 2 };
@@ -512,6 +523,11 @@ async function opinionReply(subject) {
         <span class="chat-web-links"><a href="${esc(it.maps)}" target="_blank" rel="noopener noreferrer">מפה</a>${it.website ? `<a href="${esc(it.website)}" target="_blank" rel="noopener noreferrer">אתר</a>` : ""}</span></li>`
     )
     .join("");
+  if (!web.items.length && !FOOD_RE.test(subject)) {
+    // Not a place the channel or the map knows: probably not a restaurant at all.
+    return `<p>לא מצאתי סרטון של BURGERS.IL על <strong>${esc(subject)}</strong>, וגם לא מסעדה בשם הזה.</p>
+      <p>🙈 אני יודע לחוות דעה רק על מקומות ש-BURGERS.IL ביקרו בהם (על סמך מה שנאמר בסרטונים), על המבורגרים ועל האתר.</p>`;
+  }
   return `
     <p>לא מצאתי סרטון של BURGERS.IL על <strong>${esc(subject)}</strong>, אז אין לי דעה מבוססת עליו 🤷‍♂️</p>
     <div class="chat-warning" role="note">
@@ -586,9 +602,18 @@ async function ask(text) {
     }
 
     await indexReady;
-    const hits = searchCatalog(q);
+    const onTopic = Boolean(q.place || q.styles.length || FOOD_RE.test(text));
+    let hits = searchCatalog(q);
+    // Off-topic words can still appear somewhere in 900 transcripts; without a food/place cue,
+    // only trust matches on a place's own name ("ויטרינה", "דיקסי").
+    if (!onTopic) hits = hits.filter(({ entry }) => q.keywords.length && q.keywords.every((w) => hasWord(entry.name, w)));
     if (hits.length) {
       wait.innerHTML = verifiedReply(q, hits);
+      return;
+    }
+
+    if (!onTopic) {
+      wait.innerHTML = offTopicReply(text);
       return;
     }
 

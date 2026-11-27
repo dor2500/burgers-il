@@ -111,6 +111,9 @@ export const KNOWLEDGE = [
         <li>⇅ <strong>מיון</strong>: חדשים, מההתחלה, הכי נצפים, א-ת</li>
         <li>🎲 <strong>הגרלה</strong> לפי אזור או מכל העולם, עם קישור לטיסה כשיוצא חו״ל ✈️</li>
         <li>🧱 <strong>בנו המבורגר</strong> ומצאו סרטונים עם אותן תוספות</li>
+        <li>▶ <strong>מצב רילס</strong>: כל הטיזרים ברצף במסך מלא</li>
+        <li>🗺️ <strong>מפת ההמבורגרים</strong> ו-🍔 <strong>ההמבורגר של היום</strong></li>
+        <li>📅 <strong>סינון לפי שנה</strong></li>
         <li>♥ <strong>מועדפים</strong> ו-🔗 <strong>קישורי שיתוף</strong> לכל מקום ולכל חיפוש</li>
       </ul>
       <p><a class="chat-link" href="#about">לעמוד האודות המלא ←</a></p>`
