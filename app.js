@@ -1,11 +1,14 @@
-import { BURGER_IMAGES, REGIONS, RESTAURANTS as BASE_RESTAURANTS } from "./data/restaurants.js";
-import { EPISODE_TOTAL, REELS, TEASER_SECONDS } from "./data/reels.js";
+import { BURGER_IMAGES, REGIONS } from "./data/restaurants.js";
+import { EPISODE_TOTAL, TEASER_SECONDS, VIDEOS } from "./data/videos.js";
 
 const FAVORITES_KEY = "burgers_il_favorites_v1";
 const INSTAGRAM_PROFILE = "https://www.instagram.com/burgers.il/";
 
 /** Display metadata for every filterable category (curated + caption-derived). */
+const SERIES_CATEGORY = "סדרת 30 הימים";
+
 const CATEGORY_META = {
+  [SERIES_CATEGORY]: { icon: "🏆", cls: "cat-tag--series" },
   "סמאש בורגר": { icon: "🔥", cls: "cat-tag--smash" },
   "בורגר קלאסי": { icon: "🍔", cls: "" },
   "בורגר קצבים": { icon: "🥩", cls: "cat-tag--butcher" },
@@ -16,6 +19,8 @@ const CATEGORY_META = {
   "פודטראק": { icon: "🚚", cls: "cat-tag--truck" },
   "דיינר": { icon: "🥤", cls: "cat-tag--diner" },
   "מדריך עיר": { icon: "🗺️", cls: "" },
+  "דירוגים והשוואות": { icon: "📊", cls: "" },
+  "לא רק המבורגרים": { icon: "🍩", cls: "cat-tag--other" },
   "חו״ל": { icon: "✈️", cls: "" }
 };
 
@@ -29,19 +34,20 @@ const TAG_TO_CATEGORY = {
 };
 
 const SORTS = {
-  default: { label: "מקורי" },
-  newest: { label: "החדשים ביותר" },
+  default: { label: "החדשים ביותר" },
+  oldest: { label: "מההתחלה" },
   likes: { label: "הכי אהובים" },
   alpha: { label: "א-ת" }
 };
 
-/** Restaurants merged with their Instagram reel metadata. */
-const RESTAURANTS = BASE_RESTAURANTS.map((item, index) => {
-  const reel = REELS[item.id] || null;
+/** Every @burgers.il reel (newest first), with place info and teaser metadata. */
+const RESTAURANTS = VIDEOS.map((item, index) => {
+  const reel = item.reel || null;
   const categories = new Set(item.categories || []);
   (reel?.tags || []).forEach((tag) => {
     if (TAG_TO_CATEGORY[tag]) categories.add(TAG_TO_CATEGORY[tag]);
   });
+  if (reel?.series?.kind === "day" && reel.series.of === 30) categories.add(SERIES_CATEGORY);
   return { ...item, index, reel, categories: [...categories] };
 });
 
@@ -130,6 +136,11 @@ const els = {
   modal: document.getElementById("random-modal"),
   modalBody: document.getElementById("modal-body"),
   modalCloseBtn: document.getElementById("modal-close-btn"),
+  modalTitle: document.getElementById("modal-title"),
+  modalKicker: document.getElementById("modal-kicker"),
+  popularSection: document.getElementById("popular-section"),
+  popularTitle: document.getElementById("popular-title"),
+  popularRow: document.getElementById("popular-row"),
   rerollBtn: document.getElementById("reroll-btn"),
   confettiLayer: document.getElementById("confetti-layer"),
   backToTopBtn: document.getElementById("back-to-top-btn"),
@@ -216,6 +227,100 @@ function episodeBadge(item) {
 /* Filtering                                                           */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Hebrew-friendly normalization: drops niqqud, quote/geresh marks and punctuation,
+ * folds final letters (ם→מ ...) and case, so "צ׳נטרו", "צ'נטרו" and "צנטרו" all match.
+ */
+const FINAL_LETTERS = { ך: "כ", ם: "מ", ן: "נ", ף: "פ", ץ: "צ" };
+function normalize(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[֑-ׇ]/g, "")
+    .replace(/[׳״'"`’‘“”]/g, "")
+    .replace(/[ךםןףץ]/g, (c) => FINAL_LETTERS[c])
+    .replace(/[^\p{L}\p{N}@._]+/gu, " ")
+    .trim();
+}
+
+/** Full caption + speech transcript per reel; loaded lazily after first paint. */
+let searchIndex = null;
+const indexReady = import("./data/search-index.js")
+  .then((m) => {
+    searchIndex = m.SEARCH_INDEX;
+    RESTAURANTS.forEach((item) => {
+      const entry = searchIndex[item.id];
+      item.norm.caption = normalize(entry?.caption);
+      item.norm.speech = normalize(entry?.speech);
+    });
+  })
+  .catch(() => {
+    // Search still works on names/cities if the index is unavailable.
+  });
+
+RESTAURANTS.forEach((item) => {
+  item.norm = {
+    name: normalize(item.name),
+    place: normalize(`${item.city} ${item.regionLabel} ${item.subCategory || ""}`),
+    meta: normalize(
+      `${item.categories.join(" ")} ${item.reel?.hook || ""} ${(item.reel?.handles || []).join(" ")}`
+    ),
+    caption: "",
+    speech: ""
+  };
+});
+
+function queryWords() {
+  return normalize(state.query).split(" ").filter(Boolean);
+}
+
+/** Relevance score (0 = no match). Every word must appear somewhere; name hits weigh most. */
+function scoreItem(item, words) {
+  const n = item.norm;
+  let score = 0;
+  for (const w of words) {
+    let best = 0;
+    if (n.name.includes(w)) best = n.name.split(" ").some((t) => t.startsWith(w)) ? 120 : 90;
+    else if (n.place.includes(w)) best = 50;
+    else if (n.meta.includes(w)) best = 30;
+    else if (n.caption.includes(w)) best = 15;
+    else if (n.speech.includes(w)) best = 10;
+    if (!best) return 0;
+    score += best;
+  }
+  return score;
+}
+
+/** Where the query was found inside the video (caption/speech) when it isn't in the card text. */
+function contentMatch(item, words) {
+  if (!words.length || !searchIndex) return null;
+  const n = item.norm;
+  const visible = `${n.name} ${n.place} ${n.meta}`;
+  if (words.every((w) => visible.includes(w))) return null;
+  const entry = searchIndex[item.id];
+  const sources = [
+    ["speech", entry?.speech, "🎙️ נאמר בסרטון"],
+    ["caption", entry?.caption, "📝 מתוך הכיתוב"]
+  ];
+  for (const [, text, label] of sources) {
+    if (!text) continue;
+    const tokens = text.split(" ");
+    const normTokens = tokens.map(normalize);
+    const hit = normTokens.findIndex((t) => words.some((w) => t.includes(w)));
+    if (hit === -1) continue;
+    const start = Math.max(0, hit - 7);
+    const end = Math.min(tokens.length, hit + 9);
+    const html = tokens
+      .slice(start, end)
+      .map((tok, i) => {
+        const safe = escapeHtml(tok);
+        return words.some((w) => normTokens[start + i].includes(w)) ? `<mark>${safe}</mark>` : safe;
+      })
+      .join(" ");
+    return { label, html: `${start > 0 ? "…" : ""}${html}${end < tokens.length ? "…" : ""}` };
+  }
+  return null;
+}
+
 function matchesFilters(item, { ignoreCategory = false, ignoreCity = false, ignoreRegion = false } = {}) {
   if (state.onlyFavorites && !state.favorites.has(item.id)) return false;
   if (!ignoreRegion && state.region !== "all" && item.regionId !== state.region) return false;
@@ -230,33 +335,43 @@ function matchesFilters(item, { ignoreCategory = false, ignoreCity = false, igno
     return false;
   }
 
-  const q = state.query.trim().toLowerCase();
-  if (q) {
-    const haystack = [
-      item.name,
-      item.city,
-      item.regionLabel,
-      item.subCategory || "",
-      item.categories.join(" "),
-      item.reel?.hook || "",
-      (item.reel?.handles || []).join(" ")
-    ]
-      .join(" ")
-      .toLowerCase();
-    return q.split(/\s+/).every((word) => haystack.includes(word));
-  }
-  return true;
+  const words = queryWords();
+  return words.length === 0 || scoreItem(item, words) > 0;
+}
+
+/**
+ * Views and likes live on different scales, so never mix them: rank by views only
+ * when (almost) every reel has a view count, otherwise rank everything by likes.
+ */
+const WITH_REELS = RESTAURANTS.filter((r) => r.reel);
+const RANK_BY_VIEWS =
+  WITH_REELS.length > 0 && WITH_REELS.filter((r) => r.reel.views != null).length / WITH_REELS.length >= 0.9;
+
+SORTS.likes.label = RANK_BY_VIEWS ? "הכי נצפים" : "הכי אהובים";
+
+function popularity(item) {
+  return (RANK_BY_VIEWS ? item.reel?.views : item.reel?.likes) ?? 0;
 }
 
 function getFilteredRestaurants() {
   const filtered = RESTAURANTS.filter((item) => matchesFilters(item));
+  const words = queryWords();
+  if (words.length && state.sort === "default") {
+    return filtered
+      .map((item) => [item, scoreItem(item, words)])
+      .sort((a, b) => b[1] - a[1])
+      .map(([item]) => item);
+  }
+  if (state.category === SERIES_CATEGORY && state.sort === "default") {
+    return [...filtered].sort((a, b) => (a.reel?.series?.n || 0) - (b.reel?.series?.n || 0));
+  }
   switch (state.sort) {
     case "alpha":
       return [...filtered].sort((a, b) => a.name.localeCompare(b.name, "he"));
-    case "newest":
-      return [...filtered].sort((a, b) => (b.reel?.uploadDate || "").localeCompare(a.reel?.uploadDate || ""));
+    case "oldest":
+      return [...filtered].reverse();
     case "likes":
-      return [...filtered].sort((a, b) => (b.reel?.likes || 0) - (a.reel?.likes || 0));
+      return [...filtered].sort((a, b) => popularity(b) - popularity(a));
     default:
       return filtered;
   }
@@ -449,7 +564,7 @@ function renderCategoryBadges(categories = []) {
 
 function createCardElement(item, staggerIndex = 0) {
   const card = document.createElement("article");
-  card.className = "restaurant-card";
+  card.className = `restaurant-card${item.named === false ? " is-unnamed" : ""}`;
   card.style.setProperty("--stagger", String(Math.min(staggerIndex, 12)));
   card.setAttribute("aria-labelledby", `title-${item.id}`);
   const isFav = state.favorites.has(item.id);
@@ -458,6 +573,7 @@ function createCardElement(item, staggerIndex = 0) {
   const poster = reel?.poster || BURGER_IMAGES[item.index % BURGER_IMAGES.length];
   const remaining = reel?.fullDuration ? Math.max(0, reel.fullDuration - TEASER_SECONDS) : null;
   const handle = reel?.handles?.[0];
+  const match = contentMatch(item, queryWords());
 
   const subBadgeHtml = item.subCategory
     ? `<span class="badge-sub ${
@@ -510,14 +626,17 @@ function createCardElement(item, staggerIndex = 0) {
         ${reel?.teaser ? `<span class="teaser-chip"><span class="rec-dot" aria-hidden="true"></span>טיזר ${TEASER_SECONDS} שנ׳</span>` : ""}
         <h2 class="card-title" id="title-${item.id}">${escapeHtml(item.name)}</h2>
         <div class="card-location">
-          <span aria-hidden="true">📍</span><span>${escapeHtml(item.city)}</span>
-          <span class="dot" aria-hidden="true">·</span><span>${escapeHtml(item.regionLabel)}</span>
+          <span aria-hidden="true">📍</span>
+          ${item.city ? `<span>${escapeHtml(item.city)}</span><span class="dot" aria-hidden="true">·</span>` : ""}
+          <span>${escapeHtml(item.regionLabel)}</span>
         </div>
       </div>
     </div>
     <div class="card-body">
-      ${reel?.hook ? `<p class="card-hook" dir="auto">“${escapeHtml(reel.hook)}”</p>` : ""}
+      ${match ? `<p class="card-match"><span class="card-match-label">${match.label}</span> <span dir="auto">${match.html}</span></p>` : ""}
+      ${reel?.hook && !match ? `<p class="card-hook" dir="auto">“${escapeHtml(reel.hook)}”</p>` : ""}
       <div class="card-meta">
+        ${reel?.views != null ? `<span title="צפיות באינסטגרם"><span aria-hidden="true">▶</span> ${compactNumber.format(reel.views)}</span>` : ""}
         ${reel?.likes != null ? `<span title="לייקים באינסטגרם"><span aria-hidden="true">❤️</span> ${compactNumber.format(reel.likes)}</span>` : ""}
         ${reel?.uploadDate ? `<span><span aria-hidden="true">🗓️</span> ${formatDate(reel.uploadDate)}</span>` : ""}
         ${handle ? `<a class="card-handle" dir="ltr" href="https://www.instagram.com/${encodeURIComponent(handle)}/" target="_blank" rel="noopener noreferrer">@${escapeHtml(handle)}</a>` : ""}
@@ -531,7 +650,7 @@ function createCardElement(item, staggerIndex = 0) {
             ${remaining ? `<small>עוד ${formatClock(remaining)} דקות של סקירה ←</small>` : ""}
           </span>
         </a>
-        <button type="button" class="btn-copy-link" aria-label="העתק קישור לריל של ${escapeHtml(item.name)}" title="העתק קישור לריל">
+        <button type="button" class="btn-copy-link" aria-label="שתפו את ${escapeHtml(item.name)}" title="שתפו קישור למקום">
           ${ICONS.copy}
         </button>
       </div>
@@ -555,7 +674,18 @@ function createCardElement(item, staggerIndex = 0) {
   if (reel?.teaser) createTeaserPlayer(media, item);
 
   card.querySelector(".btn-fav").addEventListener("click", () => toggleFavorite(item.id));
-  card.querySelector(".btn-copy-link").addEventListener("click", () => copyText(href, "קישור הסקירה הועתק!"));
+  card.querySelector(".btn-copy-link").addEventListener("click", async () => {
+    const placeUrl = `${location.origin}${location.pathname}#${item.id}`;
+    if (navigator.share && !canHover) {
+      try {
+        await navigator.share({ title: `${item.name} — BURGERS.IL`, text: `${item.name} (${item.city}) 🍔`, url: placeUrl });
+        return;
+      } catch {
+        // fall through to copy
+      }
+    }
+    copyText(placeUrl, "הקישור למקום הועתק!");
+  });
 
   return card;
 }
@@ -727,15 +857,152 @@ function render() {
 
   releasePlayers(els.grid);
   els.grid.innerHTML = "";
+  pageObserver?.disconnect();
 
   if (filtered.length === 0) {
     renderEmptyState();
+    syncUrl();
     return;
   }
 
-  const fragment = document.createDocumentFragment();
-  filtered.forEach((item, idx) => fragment.appendChild(createCardElement(item, idx)));
-  els.grid.appendChild(fragment);
+  // Hundreds of reels: render a page at a time and append more as the user nears the end.
+  let shown = 0;
+  const sentinel = document.createElement("div");
+  sentinel.className = "grid-sentinel";
+  sentinel.setAttribute("aria-hidden", "true");
+
+  const appendPage = () => {
+    const next = filtered.slice(shown, shown + PAGE_SIZE);
+    const fragment = document.createDocumentFragment();
+    next.forEach((item, idx) => fragment.appendChild(createCardElement(item, idx)));
+    els.grid.insertBefore(fragment, sentinel);
+    shown += next.length;
+    if (shown >= filtered.length) {
+      pageObserver?.disconnect();
+      sentinel.remove();
+    }
+  };
+
+  els.grid.appendChild(sentinel);
+  appendPage();
+  if (shown < filtered.length) {
+    pageObserver = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && appendPage(), {
+      rootMargin: "900px 0px"
+    });
+    pageObserver.observe(sentinel);
+  }
+  syncUrl();
+}
+
+const PAGE_SIZE = 24;
+let pageObserver = null;
+
+/* ------------------------------------------------------------------ */
+/* Shareable URL state (?q=…&cat=…&city=…&region=…&sort=… / #place-id) */
+/* ------------------------------------------------------------------ */
+
+const URL_KEYS = { q: "query", region: "region", cat: "category", city: "city", sort: "sort" };
+const URL_DEFAULTS = { query: "", region: "all", category: "all", city: "all", sort: "default" };
+
+function syncUrl() {
+  const params = new URLSearchParams();
+  Object.entries(URL_KEYS).forEach(([key, prop]) => {
+    const value = prop === "query" ? state.query.trim() : state[prop];
+    if (value && value !== URL_DEFAULTS[prop]) params.set(key, value);
+  });
+  const qs = params.toString();
+  const next = `${location.pathname}${qs ? `?${qs}` : ""}${location.hash}`;
+  if (next !== `${location.pathname}${location.search}${location.hash}`) {
+    history.replaceState(null, "", next);
+  }
+}
+
+function readUrl() {
+  const params = new URLSearchParams(location.search);
+  Object.entries(URL_KEYS).forEach(([key, prop]) => {
+    const value = params.get(key);
+    if (value) state[prop] = value;
+  });
+  if (!SORTS[state.sort]) state.sort = "default";
+  els.searchInput.value = state.query;
+  els.clearSearchBtn.hidden = !state.query;
+  els.sortSelect.value = state.sort;
+}
+
+/* ------------------------------------------------------------------ */
+/* Most-popular strip                                                  */
+/* ------------------------------------------------------------------ */
+
+function renderPopular() {
+  if (!els.popularRow) return;
+  const hasViews = RANK_BY_VIEWS;
+  const top = RESTAURANTS.filter((r) => popularity(r) > 0)
+    .sort((a, b) => popularity(b) - popularity(a))
+    .slice(0, 10);
+  if (!top.length) {
+    els.popularSection.hidden = true;
+    return;
+  }
+  els.popularTitle.textContent = hasViews ? "הסרטונים הכי נצפים" : "הסרטונים הכי אהובים";
+  els.popularRow.innerHTML = top
+    .map((item, i) => {
+      const metric = hasViews
+        ? `▶ ${compactNumber.format(item.reel.views)} צפיות`
+        : `❤️ ${compactNumber.format(item.reel.likes)} לייקים`;
+      const poster = item.reel?.poster || BURGER_IMAGES[item.index % BURGER_IMAGES.length];
+      return `
+        <li class="pop-tile" style="--i:${i}">
+          <button type="button" class="pop-btn" data-id="${escapeHtml(item.id)}" aria-label="מקום ${i + 1}: ${escapeHtml(item.name)}, ${escapeHtml(item.city)} — ${metric}">
+            <span class="pop-rank" aria-hidden="true">${i + 1}</span>
+            <span class="pop-media">
+              <img src="${escapeHtml(poster)}" alt="" loading="lazy" decoding="async" />
+              ${item.reel?.teaser ? `<video muted playsinline preload="none" data-src="${escapeHtml(item.reel.teaser)}" aria-hidden="true"></video>` : ""}
+              <span class="pop-metric">${metric}</span>
+            </span>
+            <span class="pop-name">${escapeHtml(item.name)}</span>
+            <span class="pop-city">📍 ${escapeHtml(item.city || item.regionLabel)}</span>
+          </button>
+        </li>`;
+    })
+    .join("");
+
+  els.popularRow.querySelectorAll(".pop-btn").forEach((btn) => {
+    const item = RESTAURANTS.find((r) => r.id === btn.dataset.id);
+    btn.addEventListener("click", () => openPlace(item));
+    const video = btn.querySelector("video");
+    if (!video || !canHover || reducedMotion) return;
+    btn.addEventListener("mouseenter", () => {
+      if (!video.src) video.src = video.dataset.src;
+      pauseOthers(null);
+      video.currentTime = 0;
+      video.play().catch(() => {});
+      btn.classList.add("is-playing");
+    });
+    btn.addEventListener("mouseleave", () => {
+      video.pause();
+      btn.classList.remove("is-playing");
+    });
+  });
+}
+
+/** Show one place in the modal (used by the popular strip and #place links). */
+function openPlace(item) {
+  if (!item) return;
+  clearInterval(rouletteTimer);
+  releasePlayers(els.modalBody);
+  els.confettiLayer.innerHTML = "";
+  if (els.modal.hidden) lastFocused = document.activeElement;
+  els.modalKicker.textContent = item.reel?.episode ? `פרק ${item.reel.episode} בערוץ` : "BURGERS.IL";
+  els.modalTitle.textContent = item.name;
+  els.rerollBtn.hidden = true;
+  els.modal.hidden = false;
+  document.body.style.overflow = "hidden";
+  els.modalBody.innerHTML = "";
+  const card = createCardElement(item, 0);
+  els.modalBody.appendChild(card);
+  els.modalCloseBtn.focus();
+  card.querySelector(".card-media")?.__player?.play();
+  history.replaceState(null, "", `${location.pathname}${location.search}#${item.id}`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -765,6 +1032,9 @@ function pickRandomRestaurant() {
   releasePlayers(els.modalBody);
   els.confettiLayer.innerHTML = "";
   if (els.modal.hidden) lastFocused = document.activeElement;
+  els.modalKicker.textContent = "הבחירה האקראית שלך";
+  els.modalTitle.textContent = "היום אוכלים ב...";
+  els.rerollBtn.hidden = false;
   els.modal.hidden = false;
   document.body.style.overflow = "hidden";
   pauseOthers(null);
@@ -807,6 +1077,7 @@ function closeModal() {
   els.confettiLayer.innerHTML = "";
   els.modal.hidden = true;
   document.body.style.overflow = "";
+  if (location.hash) history.replaceState(null, "", `${location.pathname}${location.search}`);
   lastFocused?.focus?.();
 }
 
@@ -974,10 +1245,36 @@ function initEvents() {
   });
 }
 
+function initSeriesCta() {
+  const btn = document.getElementById("series-cta");
+  const count = RESTAURANTS.filter((r) => r.categories.includes(SERIES_CATEGORY)).length;
+  if (!btn || count === 0) return;
+  document.getElementById("series-count").textContent = String(count);
+  btn.hidden = false;
+  btn.addEventListener("click", () => {
+    Object.assign(state, { category: SERIES_CATEGORY, region: "all", city: "all", query: "", onlyFavorites: false });
+    els.searchInput.value = "";
+    els.clearSearchBtn.hidden = true;
+    render();
+    els.resultsSummary.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+  });
+}
+
 document.querySelectorAll("[data-ig-profile]").forEach((a) => {
   a.href = INSTAGRAM_PROFILE;
 });
 
 initEvents();
+initSeriesCta();
+readUrl();
 initEmberParticles();
 render();
+renderPopular();
+
+const linkedPlace = RESTAURANTS.find((r) => `#${r.id}` === location.hash);
+if (linkedPlace) openPlace(linkedPlace);
+
+// Caption/transcript matches become available once the search index loads.
+indexReady.then(() => {
+  if (state.query.trim()) render();
+});

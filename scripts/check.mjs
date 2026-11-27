@@ -2,23 +2,29 @@
 /**
  * Zero-dependency project check (run with `npm run check`):
  *  - every JS file parses (node --check)
- *  - data integrity: unique ids, valid regions, Instagram reel URLs, known categories
- *  - every teaser/poster referenced in data/reels.js exists
+ *  - curated data integrity: unique ids, valid regions, Instagram reel URLs, known categories
+ *  - generated catalog integrity: unique ids, every teaser/poster file exists, search index complete
  *  - teasers really are trimmed (duration <= TEASER_SECONDS + tolerance), via ffprobe when available
  *  - every #id that app.js looks up exists in index.html
  */
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 
+const run = promisify(execFile);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const errors = [];
 const warnings = [];
 const fail = (msg) => errors.push(msg);
 
 // 1. Syntax
-const jsFiles = ["app.js", "data/restaurants.js", "data/reels.js", ...readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`)];
+const jsFiles = [
+  "app.js",
+  ...readdirSync(join(ROOT, "data")).filter((f) => f.endsWith(".js")).map((f) => `data/${f}`),
+  ...readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`)
+];
 for (const file of jsFiles) {
   try {
     execFileSync(process.execPath, ["--check", join(ROOT, file)], { stdio: "pipe" });
@@ -27,29 +33,57 @@ for (const file of jsFiles) {
   }
 }
 
-// 2. Data
-const { RESTAURANTS, REGIONS } = await import(pathToFileURL(join(ROOT, "data", "restaurants.js")).href);
-const { REELS, TEASER_SECONDS, EPISODE_TOTAL } = await import(pathToFileURL(join(ROOT, "data", "reels.js")).href);
-const regionIds = new Set(REGIONS.map((r) => r.id));
+const load = (file) => import(pathToFileURL(join(ROOT, "data", file)).href);
+const { RESTAURANTS, REGIONS } = await load("restaurants.js");
+const { VIDEOS, TEASER_SECONDS, EPISODE_TOTAL } = await load("videos.js");
+const { SEARCH_INDEX } = await load("search-index.js");
+const { OVERRIDES, HIDDEN = {} } = await load("overrides.js");
 const appSource = readFileSync(join(ROOT, "app.js"), "utf8");
-const knownCategories = new Set([...appSource.matchAll(/^\s{2}"([^"]+)": \{ icon:/gm)].map((m) => m[1]));
-const ids = new Set();
+const regionIds = new Set(REGIONS.map((r) => r.id));
+const knownCategories = new Set([...appSource.matchAll(/^\s{2}(?:"([^"]+)"|\[(SERIES_CATEGORY)\]): \{ icon:/gm)].map((m) => m[1] || m[2]));
 
+// 2. Curated places
+const curatedIds = new Set();
 for (const r of RESTAURANTS) {
-  if (ids.has(r.id)) fail(`duplicate id ${r.id}`);
-  ids.add(r.id);
+  if (curatedIds.has(r.id)) fail(`restaurants.js: duplicate id ${r.id}`);
+  curatedIds.add(r.id);
   for (const key of ["id", "name", "city", "regionId", "regionLabel", "reelUrl"]) {
     if (!r[key]) fail(`${r.id}: missing ${key}`);
   }
   if (!regionIds.has(r.regionId)) fail(`${r.id}: unknown regionId ${r.regionId}`);
   if (!/^https:\/\/www\.instagram\.com\/(reel|p)\/[\w-]+/.test(r.reelUrl)) fail(`${r.id}: bad reelUrl ${r.reelUrl}`);
-  for (const c of r.categories || []) {
-    if (!knownCategories.has(c)) fail(`${r.id}: category "${c}" has no CATEGORY_META entry in app.js`);
-  }
-  if (!REELS[r.id]) warnings.push(`${r.id}: no Instagram metadata/teaser (card falls back to a photo)`);
 }
 
-// 3. Media
+// 3. Generated catalog
+const ids = new Set();
+const codes = new Set();
+for (const v of VIDEOS) {
+  if (ids.has(v.id)) fail(`videos.js: duplicate id ${v.id}`);
+  if (codes.has(v.shortcode)) fail(`videos.js: duplicate reel ${v.shortcode}`);
+  ids.add(v.id);
+  codes.add(v.shortcode);
+  if (!v.name) fail(`${v.id}: empty name`);
+  if (!regionIds.has(v.regionId)) fail(`${v.id}: unknown regionId ${v.regionId}`);
+  for (const c of v.categories) {
+    if (!knownCategories.has(c)) fail(`${v.id}: category "${c}" has no CATEGORY_META entry in app.js`);
+  }
+  if (!SEARCH_INDEX[v.id]) fail(`${v.id}: missing from search index`);
+  if (v.reel.episode && (v.reel.episode < 1 || v.reel.episode > EPISODE_TOTAL)) fail(`${v.id}: episode out of range`);
+  if (!v.reel.teaser) warnings.push(`${v.id}: no teaser (Instagram did not serve the video)`);
+}
+for (const [dup, original] of Object.entries(HIDDEN)) {
+  if (!codes.has(original)) fail(`HIDDEN ${dup}: its original ${original} is not in the catalog`);
+  if (codes.has(dup)) fail(`HIDDEN ${dup} still appears in videos.js`);
+}
+for (const r of RESTAURANTS) {
+  if (!ids.has(r.id)) fail(`curated ${r.id} is missing from videos.js`);
+}
+for (const [code, value] of Object.entries(OVERRIDES)) {
+  if (!codes.has(code) && !HIDDEN[code]) fail(`overrides.js: ${code} is not a known reel`);
+  if (!Array.isArray(value) || typeof value[0] !== "string" || !value[0]) fail(`overrides.js: ${code} needs [name, city, flags]`);
+}
+
+// 4. Media files exist and teasers are really trimmed
 let ffprobe = true;
 try {
   execFileSync("ffprobe", ["-version"], { stdio: "pipe" });
@@ -59,39 +93,47 @@ try {
 }
 
 let totalBytes = 0;
-for (const [id, reel] of Object.entries(REELS)) {
-  if (!ids.has(id)) fail(`reels.js has unknown id ${id}`);
-  if (reel.episode && (reel.episode < 1 || reel.episode > EPISODE_TOTAL)) fail(`${id}: episode out of range`);
+const teasers = [];
+for (const v of VIDEOS) {
   for (const key of ["teaser", "poster"]) {
-    if (!reel[key]) continue;
-    const file = join(ROOT, reel[key]);
+    const rel = v.reel[key];
+    if (!rel) continue;
+    const file = join(ROOT, rel);
     if (!existsSync(file)) {
-      fail(`${id}: missing ${reel[key]}`);
+      fail(`${v.id}: missing ${rel}`);
       continue;
     }
     totalBytes += statSync(file).size;
-  }
-  if (ffprobe && reel.teaser && existsSync(join(ROOT, reel.teaser))) {
-    const d = Number.parseFloat(
-      execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", join(ROOT, reel.teaser)], {
-        encoding: "utf8"
-      })
-    );
-    if (!(d <= TEASER_SECONDS + 0.25)) fail(`${id}: teaser is ${d}s, expected <= ${TEASER_SECONDS}s`);
+    if (key === "teaser") teasers.push([v.id, file]);
   }
 }
+if (ffprobe) {
+  let i = 0;
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      while (i < teasers.length) {
+        const [id, file] = teasers[i++];
+        const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file]);
+        const d = Number.parseFloat(stdout);
+        if (!(d <= TEASER_SECONDS + 0.25)) fail(`${id}: teaser is ${d}s, expected <= ${TEASER_SECONDS}s`);
+      }
+    })
+  );
+}
 
-// 4. DOM ids used by app.js exist in index.html
+// 5. DOM ids used by app.js exist in index.html
 const html = readFileSync(join(ROOT, "index.html"), "utf8");
 for (const [, id] of appSource.matchAll(/getElementById\("([\w-]+)"\)/g)) {
   const createdByApp = appSource.includes(`id="${id}"`);
   if (!createdByApp && !html.includes(`id="${id}"`)) fail(`app.js expects #${id} but index.html has none`);
 }
-if (!/<html[^>]+dir="rtl"/.test(html)) fail("index.html must declare dir=\"rtl\"");
+if (!/<html[^>]+dir="rtl"/.test(html)) fail('index.html must declare dir="rtl"');
 
-for (const w of warnings) console.warn(`warn  ${w}`);
+const shownWarnings = warnings.slice(0, 15);
+for (const w of shownWarnings) console.warn(`warn  ${w}`);
+if (warnings.length > shownWarnings.length) console.warn(`warn  … and ${warnings.length - shownWarnings.length} more`);
 for (const e of errors) console.error(`error ${e}`);
 console.log(
-  `\n${RESTAURANTS.length} restaurants · ${Object.keys(REELS).length} reels · media ${(totalBytes / 1048576).toFixed(1)} MB · ${errors.length} errors · ${warnings.length} warnings`
+  `\n${VIDEOS.length} videos (${RESTAURANTS.length} curated) · ${teasers.length} teasers · media ${(totalBytes / 1048576).toFixed(1)} MB · ${errors.length} errors · ${warnings.length} warnings`
 );
 process.exit(errors.length ? 1 : 0);

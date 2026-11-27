@@ -6,7 +6,8 @@
   "scripts": {
     "check": "node scripts/check.mjs",
     "fetch-reels": "bash scripts/fetch-reels.sh",
-    "teasers": "node scripts/build-teasers.mjs",
+    "catalog": "node scripts/build-catalog.mjs",
+    "transcribe": "python scripts/transcribe.py",
     "serve": "python -m http.server 5180"
   },
   "engines": {

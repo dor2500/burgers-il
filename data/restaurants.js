@@ -21,7 +21,8 @@ export const REGIONS = [
   { id: "jerusalem", label: "ירושלים והסביבה" },
   { id: "south", label: "באר שבע והדרום" },
   { id: "international", label: "חו״ל" },
-  { id: "usa-canada", label: "ארה״ב וקנדה" }
+  { id: "usa-canada", label: "ארה״ב וקנדה" },
+  { id: "general", label: "ארצי / כללי" }
 ];
 
 /**
@@ -29,7 +30,7 @@ export const REGIONS = [
  * To add a new restaurant, append an object to this array with:
  * - name: Display name
  * - city: City / location
- * - regionId: One of 'north' | 'center' | 'jerusalem' | 'south' | 'international' | 'usa-canada'
+ * - regionId: One of 'north' | 'center' | 'jerusalem' | 'south' | 'international' | 'usa-canada' | 'general'
  * - regionLabel: Hebrew region name
  * - subCategory (optional): e.g. 'הרשתות הגדולות' or 'מסעדות המבורגר'
  * - reelUrl: Full Instagram Reel URL

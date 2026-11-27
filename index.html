@@ -31,10 +31,12 @@
 </head>
 <body>
   <a class="skip-link" href="#restaurants-grid">דלגו לרשימת המקומות</a>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"><span class="scroll-progress-burger">🍔</span></div>
   <header class="hero">
     <canvas id="ember-canvas" class="ember-canvas" aria-hidden="true"></canvas>
     <div class="hero-glow" aria-hidden="true"></div>
     <div class="hero-grid-pattern" aria-hidden="true"></div>
+    <div class="hero-floaters" id="hero-floaters" aria-hidden="true"></div>
 
     <div class="container hero-inner">
       <div class="brand-lockup">
@@ -49,18 +51,18 @@
                   <stop offset="1" stop-color="#DC2626" />
                 </linearGradient>
               </defs>
-              <path d="M14 27C14 18.7157 22.0589 13 32 13C41.9411 13 50 18.7157 50 27H14Z" fill="#F59E0B" />
+              <g class="bl bl-1"><path d="M14 27C14 18.7157 22.0589 13 32 13C41.9411 13 50 18.7157 50 27H14Z" fill="#F59E0B" />
               <circle cx="24" cy="20" r="1.4" fill="#FEF3C7" />
               <circle cx="32" cy="18" r="1.4" fill="#FEF3C7" />
               <circle cx="40" cy="20.5" r="1.4" fill="#FEF3C7" />
               <circle cx="28.5" cy="23" r="1.2" fill="#FEF3C7" />
-              <circle cx="36" cy="23" r="1.2" fill="#FEF3C7" />
-              <path d="M13 30.5C15.5 28.5 18.5 32.5 21 30.5C23.5 28.5 26.5 32.5 29 30.5C31.5 28.5 34.5 32.5 37 30.5C39.5 28.5 42.5 32.5 45 30.5C47.5 28.5 49.5 31 51 30.5" stroke="#22C55E" stroke-width="3" stroke-linecap="round" />
-              <rect x="13" y="33" width="38" height="7" rx="3.5" fill="#78350F" stroke="#EA580C" stroke-width="1.5" />
+              <circle cx="36" cy="23" r="1.2" fill="#FEF3C7" /></g>
+              <path class="bl bl-2" d="M13 30.5C15.5 28.5 18.5 32.5 21 30.5C23.5 28.5 26.5 32.5 29 30.5C31.5 28.5 34.5 32.5 37 30.5C39.5 28.5 42.5 32.5 45 30.5C47.5 28.5 49.5 31 51 30.5" stroke="#22C55E" stroke-width="3" stroke-linecap="round" />
+              <g class="bl bl-3"><rect x="13" y="33" width="38" height="7" rx="3.5" fill="#78350F" stroke="#EA580C" stroke-width="1.5" />
               <path d="M22 33L28 38.5L34 33" fill="#FBBF24" />
-              <path d="M36 33L42 38L47 33" fill="#FBBF24" />
-              <path d="M16 40.5H48" stroke="#DC2626" stroke-width="2.5" stroke-linecap="round" />
-              <path d="M15 43H49V46.5C49 49.5376 46.5376 52 43.5 52H20.5C17.4624 52 15 49.5376 15 46.5V43Z" fill="#D97706" />
+              <path d="M36 33L42 38L47 33" fill="#FBBF24" /></g>
+              <path class="bl bl-4" d="M16 40.5H48" stroke="#DC2626" stroke-width="2.5" stroke-linecap="round" />
+              <path class="bl bl-5" d="M15 43H49V46.5C49 49.5376 46.5376 52 43.5 52H20.5C17.4624 52 15 49.5376 15 46.5V43Z" fill="#D97706" />
             </svg>
           </div>
         </div>
@@ -78,6 +80,14 @@
             <span class="hero-tagline-play" aria-hidden="true">▶</span>
             כל כרטיס פותח את הפרק עם טיזר קצר — ואת ההמשך המלא רואים באינסטגרם.
           </p>
+          <button type="button" id="series-cta" class="series-cta" hidden>
+            <span class="series-cta-trophy" aria-hidden="true">🏆</span>
+            <span>
+              <strong>מחפש את ההמבורגר הכי טוב בישראל</strong>
+              <small>סדרת 30 הימים · <span id="series-count">0</span> פרקים באתר</small>
+            </span>
+            <span aria-hidden="true">←</span>
+          </button>
         </div>
       </div>
 
@@ -116,6 +126,28 @@
       </div>
     </div>
   </header>
+
+  <section class="popular" id="popular-section" aria-labelledby="popular-title">
+    <svg class="cheese-drip" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 0H1440V14C1400 14 1392 46 1370 46C1348 46 1350 16 1310 16C1270 16 1262 30 1240 30C1218 30 1216 14 1180 14C1140 14 1134 52 1108 52C1082 52 1080 16 1040 16C1000 16 996 34 974 34C952 34 950 14 910 14C870 14 862 44 840 44C818 44 818 16 780 16C742 16 736 28 716 28C696 28 694 14 656 14C618 14 612 56 586 56C560 56 556 16 520 16C484 16 478 36 456 36C434 36 432 14 396 14C360 14 354 42 332 42C310 42 306 16 270 16C234 16 228 30 208 30C188 30 186 14 150 14C114 14 108 50 84 50C60 50 56 16 0 14Z" fill="url(#cheeseGrad)" />
+      <defs>
+        <linearGradient id="cheeseGrad" x1="0" y1="0" x2="0" y2="60" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#FBBF24" />
+          <stop offset="1" stop-color="#F59E0B" />
+        </linearGradient>
+      </defs>
+    </svg>
+    <span class="drip-drop" style="--x:6%;--d:0s" aria-hidden="true"></span>
+    <span class="drip-drop" style="--x:40.7%;--d:1.4s" aria-hidden="true"></span>
+    <span class="drip-drop" style="--x:77%;--d:2.6s" aria-hidden="true"></span>
+    <div class="container">
+      <div class="popular-head">
+        <h2 class="popular-title"><span aria-hidden="true">🔥</span> <span id="popular-title">הסרטונים הכי אהובים</span></h2>
+        <p class="popular-sub">הטופ 10 של הערוץ — לחצו לצפייה בטיזר</p>
+      </div>
+      <ol class="popular-row" id="popular-row"></ol>
+    </div>
+  </section>
 
   <section class="controls-bar" aria-label="חיפוש וסינון מסעדות">
     <div class="container controls-inner">
@@ -201,7 +233,7 @@
       <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
       <button type="button" id="modal-close-btn" class="modal-close" aria-label="סגור חלון">✕</button>
       <div class="modal-header">
-        <span class="modal-kicker">הבחירה האקראית שלך</span>
+        <span class="modal-kicker" id="modal-kicker">הבחירה האקראית שלך</span>
         <h2 id="modal-title" class="modal-title">היום אוכלים ב...</h2>
       </div>
       <div id="modal-body" class="modal-body"></div>
@@ -220,5 +252,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script type="module" src="app.js"></script>
+  <script type="module" src="effects.js"></script>
 </body>
 </html>

@@ -1781,12 +1781,494 @@ input:focus-visible {
   }
 }
 
+/* ==========================================
+   Most-popular strip
+   ========================================== */
+.popular {
+  padding-block: 26px 22px;
+  background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-primary) 100%);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.popular-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-bottom: 14px;
+}
+
+.popular-title {
+  margin: 0;
+  font-family: "Rubik", "Heebo", sans-serif;
+  font-size: clamp(1.3rem, 1.1rem + 1vw, 1.7rem);
+  font-weight: 900;
+}
+
+.popular-sub {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.popular-row {
+  list-style: none;
+  margin: 0;
+  padding: 4px 4px 12px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 172px;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bg-surface) transparent;
+}
+
+.pop-tile {
+  scroll-snap-align: start;
+  animation: cardEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+.pop-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pop-rank {
+  position: absolute;
+  z-index: 2;
+  top: -6px;
+  inset-inline-start: -4px;
+  font-family: "Rubik", sans-serif;
+  font-size: 4.2rem;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--bg-primary);
+  -webkit-text-stroke: 2px var(--bun-gold);
+  text-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+.pop-tile:nth-child(-n + 3) .pop-rank {
+  color: var(--bun-gold);
+  -webkit-text-stroke: 2px #160b02;
+}
+
+.pop-media {
+  position: relative;
+  display: block;
+  aspect-ratio: 9 / 14;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+
+.pop-media img,
+.pop-media video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pop-media video {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.pop-btn.is-playing .pop-media video {
+  opacity: 1;
+}
+
+.pop-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(9, 9, 11, 0.85) 0%, transparent 45%);
+}
+
+.pop-metric {
+  position: absolute;
+  z-index: 1;
+  bottom: 10px;
+  inset-inline: 10px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.pop-btn:hover .pop-media,
+.pop-btn:focus-visible .pop-media {
+  transform: translateY(-4px) rotate(-1deg);
+  border-color: var(--border-accent);
+  box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(245, 158, 11, 0.3);
+}
+
+.pop-name {
+  margin-top: 6px;
+  font-family: "Rubik", "Heebo", sans-serif;
+  font-size: 0.98rem;
+  font-weight: 800;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pop-btn:hover .pop-name {
+  color: var(--cheese-glow);
+}
+
+.pop-city {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* "Found in the video" search snippet */
+.card-match {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.07);
+  border: 1px dashed rgba(245, 158, 11, 0.35);
+  color: #e4e4e7;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.card-match-label {
+  display: inline-block;
+  margin-inline-end: 4px;
+  color: var(--bun-gold);
+  font-weight: 800;
+  font-size: 0.78rem;
+}
+
+.card-match mark {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--bun-gold);
+  color: #160b02;
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .popular-row {
+    grid-auto-columns: 138px;
+    gap: 12px;
+  }
+
+  .pop-rank {
+    font-size: 3.4rem;
+  }
+}
+
+/* ==========================================
+   Burger effects (see effects.js)
+   ========================================== */
+
+/* Logo burger assembles layer by layer, then idles with a gentle squish. */
+.brand-badge .bl {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: layerDrop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+.brand-badge .bl-5 { animation-delay: 0.05s; }
+.brand-badge .bl-4 { animation-delay: 0.2s; }
+.brand-badge .bl-3 { animation-delay: 0.35s; }
+.brand-badge .bl-2 { animation-delay: 0.5s; }
+.brand-badge .bl-1 { animation-delay: 0.65s; }
+
+@keyframes layerDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-46px) scaleY(1.15);
+  }
+  70% {
+    transform: translateY(1px) scaleY(0.88);
+  }
+}
+
+.brand-badge-wrap:hover .bl-1 {
+  animation: bunHop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes bunHop {
+  40% {
+    transform: translateY(-6px) rotate(-4deg);
+  }
+}
+
+/* Melting cheese hanging from the top of the "most viewed" section. */
+.popular {
+  position: relative;
+  padding-top: 52px;
+}
+
+.cheese-drip {
+  position: absolute;
+  inset-inline: 0;
+  top: -1px;
+  width: 100%;
+  height: 34px;
+  filter: drop-shadow(0 2px 0 rgba(234, 88, 12, 0.35));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.drip-drop {
+  position: absolute;
+  top: 26px;
+  left: calc(var(--x) - 4px); /* physical: matches the SVG drip tips in RTL too */
+  width: 9px;
+  height: 12px;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: #f59e0b;
+  z-index: 1;
+  opacity: 0;
+  animation: dripFall 4.2s ease-in var(--d) infinite;
+  pointer-events: none;
+}
+
+@keyframes dripFall {
+  0%,
+  50% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.4);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(70px) scale(0.8, 1.25);
+  }
+}
+
+/* Floating ingredients. */
+.hero-floaters {
+  --mx: 0;
+  --my: 0;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.floater {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  font-size: var(--s);
+  opacity: 0.16;
+  filter: saturate(0.85);
+  translate: calc(var(--mx) * var(--depth) * -40px) calc(var(--my) * var(--depth) * -30px);
+  transition: translate 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: floaty 9s ease-in-out var(--delay) infinite alternate;
+}
+
+@keyframes floaty {
+  from {
+    transform: translateY(0) rotate(-10deg);
+  }
+  to {
+    transform: translateY(-22px) rotate(12deg);
+  }
+}
+
+/* Scroll progress: ketchup → mustard with a burger on the tip. */
+.scroll-progress {
+  --p: 0;
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  z-index: 70;
+  height: 4px;
+  pointer-events: none;
+}
+
+.scroll-progress::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(var(--p) * 100%);
+  background: linear-gradient(270deg, var(--cheese-glow), var(--ketchup-red));
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
+}
+
+.scroll-progress-burger {
+  position: absolute;
+  top: -5px;
+  inset-inline-start: calc(var(--p) * 100% - 10px);
+  font-size: 14px;
+  line-height: 1;
+  opacity: calc(var(--p) * 30);
+  transform: rotate(calc(var(--p) * -720deg));
+}
+
+/* Sizzle: steam wisps + grill marks on card hover. */
+.card-media::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 35% 0;
+  height: 55%;
+  background:
+    radial-gradient(14px 40px at 30% 100%, rgba(255, 255, 255, 0.22), transparent 70%),
+    radial-gradient(12px 34px at 52% 100%, rgba(255, 255, 255, 0.18), transparent 70%),
+    radial-gradient(16px 44px at 72% 100%, rgba(255, 255, 255, 0.2), transparent 70%);
+  filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.card-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: repeating-linear-gradient(
+    -38deg,
+    transparent 0 34px,
+    rgba(20, 8, 2, 0.32) 34px 40px
+  );
+  mix-blend-mode: multiply;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.restaurant-card:hover .card-media:not(.is-playing)::after {
+  opacity: 1;
+}
+
+.restaurant-card:hover .card-media::before {
+  animation: steam 1.8s ease-out infinite;
+}
+
+@keyframes steam {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scaleX(0.8);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-60px) scaleX(1.3);
+  }
+}
+
+/* Favourite "bite": seeds burst out of the heart. */
+.seed-burst {
+  position: fixed;
+  z-index: 80;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.seed-burst span {
+  position: absolute;
+  width: 5px;
+  height: 9px;
+  margin: -4px 0 0 -2px;
+  border-radius: 50%;
+  background: #fef3c7;
+  rotate: var(--rot);
+  animation: seedFly 0.65s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes seedFly {
+  to {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+
+.btn-fav.is-saved {
+  animation: biteBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes biteBounce {
+  40% {
+    transform: scale(1.35) rotate(-8deg);
+  }
+}
+
+/* Ingredient confetti. */
+.confetti-piece[data-emoji] {
+  width: auto;
+  height: auto;
+  background: none !important;
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* Flame flicker on section headers. */
+.popular-title > span[aria-hidden="true"] {
+  display: inline-block;
+  animation: flicker 1.4s ease-in-out infinite alternate;
+  transform-origin: center bottom;
+}
+
+@keyframes flicker {
+  0% {
+    transform: scale(1) rotate(-3deg);
+    filter: drop-shadow(0 0 4px rgba(234, 88, 12, 0.6));
+  }
+  100% {
+    transform: scale(1.12, 1.05) rotate(3deg);
+    filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.9));
+  }
+}
+
+/* Sesame-seed texture on the page background. */
+body {
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(245, 158, 11, 0.06) 0%, transparent 35%),
+    radial-gradient(circle at 85% 30%, rgba(220, 38, 38, 0.05) 0%, transparent 40%),
+    radial-gradient(ellipse 2px 3.5px at 20px 20px, rgba(254, 243, 199, 0.07) 98%, transparent),
+    radial-gradient(ellipse 2px 3.5px at 62px 48px, rgba(254, 243, 199, 0.05) 98%, transparent);
+  background-size: auto, auto, 84px 84px, 84px 84px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ember-canvas {
     display: none;
   }
-  .teaser-end-cta {
-    animation: none;
+  .teaser-end-cta,
+  .drip-drop,
+  .floater,
+  .brand-badge .bl {
+    animation: none !important;
+  }
+
+  .drip-drop {
+    display: none;
   }
 
   *,
@@ -1795,4 +2277,68 @@ input:focus-visible {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.cat-tag--series {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(244, 63, 94, 0.5);
+  color: #fecdd3;
+}
+
+.series-cta {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(244, 63, 94, 0.5);
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.18), rgba(234, 88, 12, 0.12));
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: transform var(--transition), border-color var(--transition);
+}
+
+.series-cta:hover {
+  transform: translateY(-2px);
+  border-color: #fb7185;
+}
+
+.series-cta strong {
+  display: block;
+  font-family: "Rubik", "Heebo", sans-serif;
+  font-weight: 800;
+}
+
+.series-cta small {
+  color: #fecdd3;
+  font-size: 0.8rem;
+}
+
+.series-cta-trophy {
+  font-size: 1.6rem;
+}
+
+.cat-tag--other {
+  background: rgba(168, 85, 247, 0.14);
+  border-color: rgba(168, 85, 247, 0.45);
+  color: #e9d5ff;
+}
+
+.grid-sentinel {
+  grid-column: 1 / -1;
+  height: 1px;
+}
+
+/* Reels whose place name couldn't be detected show their caption line instead. */
+.restaurant-card.is-unnamed .card-title {
+  font-size: clamp(1.05rem, 0.95rem + 0.5vw, 1.25rem);
+  font-weight: 800;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
