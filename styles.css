@@ -4333,3 +4333,14 @@ kbd {
   }
 }
 
+
+/* Nothing decorative may widen the page (e.g. the ORDER UP stamp before it lands).
+   `clip` (unlike `hidden`) keeps the sticky filter bar working. */
+.builder {
+  overflow-x: clip;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
