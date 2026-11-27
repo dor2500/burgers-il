@@ -998,7 +998,7 @@ input:focus-visible {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 95; /* above the chat panel, so a video opened from the chat shows on top */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2993,4 +2993,64 @@ kbd {
   line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* Bot opinions ("מה אתה חושב על…") */
+.chat-opinion {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.chat-verdict {
+  margin: 8px 0 4px !important;
+  font-size: 0.9rem;
+}
+
+.chat-verdict small {
+  color: var(--text-muted);
+}
+
+.chat-verdict--great strong { color: #fb923c; }
+.chat-verdict--good strong { color: #86efac; }
+.chat-verdict--mixed strong { color: #fde68a; }
+.chat-verdict--bad strong { color: #fca5a5; }
+
+.chat-bottom-line {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border-inline-start: 3px solid var(--bun-gold);
+  font-size: 0.88rem;
+}
+
+.chat-facts {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: #d4d4d8;
+}
+
+.chat-quote {
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.load-more {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin-top: 8px;
+  padding: 12px 22px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-accent);
+  background: var(--bg-card);
+  color: var(--cheese-glow);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color var(--transition), transform var(--transition);
+}
+
+.load-more:hover {
+  background: var(--bg-surface);
+  transform: translateY(-2px);
 }

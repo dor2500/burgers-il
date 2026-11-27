@@ -857,19 +857,28 @@ function render() {
   sentinel.className = "grid-sentinel";
   sentinel.setAttribute("aria-hidden", "true");
 
+  // A real button too, so keyboard / screen-reader users are not dependent on scroll loading.
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "load-more";
+
   const appendPage = () => {
     const next = filtered.slice(shown, shown + PAGE_SIZE);
     const fragment = document.createDocumentFragment();
     next.forEach((item, idx) => fragment.appendChild(createCardElement(item, idx)));
     els.grid.insertBefore(fragment, sentinel);
     shown += next.length;
+    more.textContent = `הצג עוד סרטונים (נותרו ${filtered.length - shown})`;
     if (shown >= filtered.length) {
       pageObserver?.disconnect();
       sentinel.remove();
+      more.remove();
     }
   };
+  more.addEventListener("click", appendPage);
 
   els.grid.appendChild(sentinel);
+  els.grid.appendChild(more);
   appendPage();
   if (shown < filtered.length) {
     pageObserver = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && appendPage(), {

@@ -8,6 +8,7 @@
 import { CITY_REGIONS, findCity } from "./data/places-data.js";
 import { VIDEOS } from "./data/videos.js";
 import { EXPLAIN_RE, computeStats, matchKnowledge } from "./chat-knowledge.js";
+import { detectOpinion, findPlaceVideos, summarizeVideo } from "./chat-opinion.js";
 import { hasPlace, hasWord, normalize, stripPrefix } from "./search-core.js";
 
 const STATS = computeStats(VIDEOS);
@@ -22,7 +23,8 @@ const STOPWORDS = new Set(
     `המבורגר המבורגרים בורגר בורגרים המבורגריה המבורגריות מומלץ מומלצת מומלצים מומלצות המלצה המלצות תמליץ תמליצו
      הכי טוב טובה טובים טובות איפה יש מה את לי אני רוצה מחפש מחפשת באזור באיזור של על עם או גם אפשר כדאי
      תגיד תגידי בבקשה מקום מקומות מסעדה מסעדות לאכול אוכל אכול שווה הטוב ביותר בעיר ב ל ה ו
-     best burger burgers recommend recommended where in the a good place places restaurant food eat to find`
+     סרטון סרטונים ריל רילס פרק פרקים נצפה נצפים נצפית נצפו צפיות פופולרי פופולריים פופולרית ויראלי ויראליים אהוב אהובים חדש חדשים חדשה אחרון אחרונים ביותר
+     best burger burgers recommend recommended where in the a good place places restaurant food eat to find popular viral latest newest`
   ).split(" ")
 );
 
@@ -90,9 +92,11 @@ function understand(text) {
 /* ---------------- 1. BURGERS.IL's own catalog ---------------- */
 
 let searchIndex = null;
+let rawIndex = {}; // original caption + transcript text, for "what do you think about…" summaries
 const indexReady = import("./data/search-index.js")
   .then((m) => {
     searchIndex = {};
+    rawIndex = m.SEARCH_INDEX;
     for (const [id, v] of Object.entries(m.SEARCH_INDEX)) {
       searchIndex[id] = { caption: normalize(v.caption), speech: normalize(v.speech) };
     }
@@ -280,7 +284,7 @@ const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const compact = new Intl.NumberFormat("he-IL", { notation: "compact", maximumFractionDigits: 1 });
 
-const SUGGESTIONS = ["מה אפשר לעשות באתר?", "המבורגר מומלץ ביפן", "סמאש בחיפה", "מי מאחורי העמוד?", "מה זו סדרת 30 הימים?", "המבורגר כשר בתל אביב", "מה ההבדל בין סמאש לרגיל?", "מה הכי נצפה?", "איזו מידת עשייה?"];
+const SUGGESTIONS = ["מה אפשר לעשות באתר?", "מה אתה חושב על דיקסי?", "המבורגר מומלץ ביפן", "סמאש בחיפה", "מי מאחורי העמוד?", "מה זו סדרת 30 הימים?", "המבורגר כשר בתל אביב", "מה ההבדל בין סמאש לרגיל?", "מה הכי נצפה?", "איזו מידת עשייה?"];
 
 const els = {};
 
@@ -458,6 +462,84 @@ function webReply(q, placeName, web) {
     <p class="chat-hint">היו שם? שלחו המלצה ל-<a href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer" dir="ltr">@burgers.il</a> 🍔</p>`;
 }
 
+const MAX_OPINION_VIDEOS = 3;
+
+function summaryHtml(video) {
+  const s = summarizeVideo(video, rawIndex[video.id]);
+  const facts = [
+    s.ordered && `<li><strong>מה הוזמן:</strong> ״${esc(s.ordered)}״</li>`,
+    s.price && `<li><strong>מחיר הארוחה:</strong> ${s.price} ₪</li>`,
+    s.scores.length && `<li><strong>ציונים בסרטון:</strong> ${s.scores.map((n) => `${n}/10`).join(" · ")}</li>`,
+    ...s.quotes.map((q) => `<li class="chat-quote">״${esc(q)}״</li>`)
+  ].filter(Boolean);
+  const date = video.reel?.uploadDate ? new Intl.DateTimeFormat("he-IL", { month: "long", year: "numeric" }).format(new Date(video.reel.uploadDate)) : "";
+  return `
+    <div class="chat-opinion">
+      ${videoCard(video)}
+      <p class="chat-verdict chat-verdict--${s.verdict.cls}">${s.verdict.icon} הרושם בסרטון: <strong>${s.verdict.label}</strong>${date ? ` <small>(${date})</small>` : ""}</p>
+      ${s.bottom ? `<p class="chat-bottom-line"><strong>השורה התחתונה:</strong> ״${esc(s.bottom)}״</p>` : ""}
+      ${facts.length ? `<ul class="chat-facts">${facts.join("")}</ul>` : ""}
+      ${s.hasSpeech ? "" : `<p class="chat-hint">בסרטון הזה כמעט אין דיבור, אז הסיכום מבוסס בעיקר על הכיתוב.</p>`}
+    </div>`;
+}
+
+async function opinionReply(subject) {
+  const videos = findPlaceVideos(VIDEOS, subject);
+  if (videos.length) {
+    const shown = videos.slice(0, MAX_OPINION_VIDEOS);
+    const name = esc(videos[0].name.split(" — ")[0]);
+    return `
+      <p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p>
+      <p>🎬 צפיתי ב${videos.length === 1 ? "סרטון" : `-${videos.length} הסרטונים`} של BURGERS.IL על <strong>${name}</strong>${videos.length > shown.length ? ` (הנה ${shown.length} האחרונים)` : ""}. זה מה שנאמר שם:</p>
+      ${shown.map(summaryHtml).join("")}
+      ${videos.length > shown.length ? `<button type="button" class="chat-link" data-search="${esc(subject)}">לכל ${videos.length} הסרטונים ←</button>` : ""}
+      <p class="chat-hint">הסיכום נבנה ממה שנאמר ונכתב בסרטון עצמו. הדעה המלאה, עם הטעם והצליל, בסרטון באינסטגרם 😉</p>`;
+  }
+  // Never covered by the channel: say so plainly, then look the place up on the web (unverified).
+  let web = { items: [] };
+  try {
+    web = await searchPlaceByName(subject);
+  } catch {
+    // offline / rate-limited: the Google link below still helps
+  }
+  const google = `https://www.google.com/search?q=${encodeURIComponent(`${subject} המבורגר ביקורות`)}`;
+  const list = web.items
+    .map(
+      (it) => `<li class="chat-web-item"><strong>${esc(it.name)}</strong><small>${esc([it.street, it.city].filter(Boolean).join(", "))}</small>
+        <span class="chat-web-links"><a href="${esc(it.maps)}" target="_blank" rel="noopener noreferrer">מפה</a>${it.website ? `<a href="${esc(it.website)}" target="_blank" rel="noopener noreferrer">אתר</a>` : ""}</span></li>`
+    )
+    .join("");
+  return `
+    <p>לא מצאתי סרטון של BURGERS.IL על <strong>${esc(subject)}</strong>, אז אין לי דעה מבוססת עליו 🤷‍♂️</p>
+    <div class="chat-warning" role="note">
+      <strong>⚠️ מידע זה לא אומת על ידי חבר המושבעים של הבורגריסטים</strong>
+      <span>${list ? "מצאתי ברשת מקומות בשם הזה (OpenStreetMap). זה רק מיקום, לא ביקורת." : "גם בנתוני המפה הפתוחים לא מצאתי מקום בשם הזה."}</span>
+    </div>
+    ${list ? `<ol class="chat-web">${list}</ol>` : ""}
+    <a class="chat-link" href="${google}" target="_blank" rel="noopener noreferrer">ביקורות בגוגל ←</a>
+    <p class="chat-hint">רוצים שרועי יבדוק אותו? שלחו המלצה ל-<a href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer" dir="ltr">@burgers.il</a> 🍔</p>`;
+}
+
+/** A specific place by name (for opinions about places the channel never visited). */
+async function searchPlaceByName(name) {
+  const params = new URLSearchParams({ format: "jsonv2", q: name, limit: "5", addressdetails: "1", extratags: "1", "accept-language": "he,en" });
+  const found = await fetchJson(`${NOMINATIM}?${params}`);
+  return {
+    items: (found || [])
+      .filter((p) => ["fast_food", "restaurant", "cafe", "pub", "bar", "food_court"].includes(p.type))
+      .map((p) => {
+        const a = p.address || {};
+        return {
+          name: p.name,
+          city: a.city || a.town || a.village || "",
+          street: [a.road, a.house_number].filter(Boolean).join(" "),
+          website: p.extratags?.website || "",
+          maps: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.lat},${p.lon}`)}`
+        };
+      })
+  };
+}
+
 let lastPlace = null;
 
 async function ask(text) {
@@ -470,6 +552,13 @@ async function ask(text) {
   const wait = typing();
   const explain = EXPLAIN_RE.test(text.trim());
   try {
+    const subject = detectOpinion(text);
+    if (subject) {
+      await indexReady;
+      wait.innerHTML = await opinionReply(subject);
+      return;
+    }
+
     const known = matchKnowledge(text);
     const isAboutPage = known && (known.entry.weight ?? 1) >= 1;
     if (known && (explain || (isAboutPage && !q.place) || (!q.place && !q.keywords.length && !q.styles.length))) {
@@ -489,7 +578,7 @@ async function ask(text) {
             : (b.reel?.uploadDate || "").localeCompare(a.reel?.uploadDate || "")
         )
         .slice(0, MAX_LOCAL);
-      wait.innerHTML = `<p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p><p>${q.wants.popular ? "ההמבורגרים הכי נצפים בערוץ" : "הסרטונים החדשים בערוץ"}:</p><div class="chat-cards">${list.map(videoCard).join("")}</div>`;
+      wait.innerHTML = `<p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p><p>${q.wants.popular ? "הסרטונים הכי נצפים בערוץ" : "הסרטונים החדשים בערוץ"}:</p><div class="chat-cards">${list.map(videoCard).join("")}</div>`;
       return;
     }
 
