@@ -1,0 +1,536 @@
+/**
+ * בורגר-בוט — the site's search assistant. Runs entirely in the browser (no AI model, no keys):
+ *  1. Looks for an answer in BURGERS.IL's own catalog: every reel's place, city, caption and
+ *     speech transcript. These are "verified" answers — the place was reviewed on the channel.
+ *  2. If the channel never covered it, falls back to open web map data (OpenStreetMap via
+ *     Nominatim) and labels the result as NOT verified by the Burgerists jury.
+ */
+import { CITY_REGIONS, findCity } from "./data/places-data.js";
+import { VIDEOS } from "./data/videos.js";
+import { EXPLAIN_RE, computeStats, matchKnowledge } from "./chat-knowledge.js";
+import { hasPlace, hasWord, normalize, stripPrefix } from "./search-core.js";
+
+const STATS = computeStats(VIDEOS);
+const NOMINATIM = "https://nominatim.openstreetmap.org/search";
+const MAX_LOCAL = 5;
+const MAX_WEB = 8;
+
+/* ---------------- query understanding ---------------- */
+
+const STOPWORDS = new Set(
+  normalize(
+    `המבורגר המבורגרים בורגר בורגרים המבורגריה המבורגריות מומלץ מומלצת מומלצים מומלצות המלצה המלצות תמליץ תמליצו
+     הכי טוב טובה טובים טובות איפה יש מה את לי אני רוצה מחפש מחפשת באזור באיזור של על עם או גם אפשר כדאי
+     תגיד תגידי בבקשה מקום מקומות מסעדה מסעדות לאכול אוכל אכול שווה הטוב ביותר בעיר ב ל ה ו
+     best burger burgers recommend recommended where in the a good place places restaurant food eat to find`
+  ).split(" ")
+);
+
+/** Style words → site categories (Hebrew + English). */
+const STYLE_WORDS = [
+  [/סמאש|smash/i, "סמאש בורגר"],
+  [/כשר|kosher/i, "כשר"],
+  [/טבעונ|צמחונ|vegan|vegetarian/i, "טבעוני / צמחוני"],
+  [/דיינר|diner/i, "דיינר"],
+  [/קריספי|צ׳יקן|צ'יקן|chicken/i, "קריספי צ׳יקן"],
+  [/פודטראק|food ?truck/i, "פודטראק"],
+  [/רשת|רשתות|chain/i, "רשת"]
+];
+
+/** English place names users may type → the Hebrew spelling used in the catalog. */
+const EN_PLACES = {
+  japan: "יפן", tokyo: "טוקיו", osaka: "אוסקה", kyoto: "קיוטו", london: "לונדון", paris: "פריז", france: "צרפת",
+  italy: "איטליה", rome: "רומא", milan: "מילאנו", berlin: "ברלין", germany: "גרמניה", prague: "פראג",
+  budapest: "בודפשט", hungary: "הונגריה", vienna: "וינה", austria: "אוסטריה", bucharest: "בוקרשט",
+  romania: "רומניה", bulgaria: "בולגריה", thailand: "תאילנד", bangkok: "בנגקוק", singapore: "סינגפור",
+  "new york": "ניו יורק", "los angeles": "לוס אנג׳לס", "las vegas": "לאס וגאס", usa: "ארה״ב", america: "אמריקה",
+  canada: "קנדה", toronto: "טורונטו", sicily: "סיציליה", palermo: "פלרמו", georgia: "גאורגיה", batumi: "בטומי",
+  "tel aviv": "תל אביב", haifa: "חיפה", jerusalem: "ירושלים", eilat: "אילת", "beer sheva": "באר שבע"
+};
+
+/** For a whole country, search its food capital: a country-wide name search returns too little. */
+const COUNTRY_CITY = {
+  יפן: "Tokyo", צרפת: "Paris", איטליה: "Rome", גרמניה: "Berlin", הונגריה: "Budapest", אוסטריה: "Vienna",
+  רומניה: "Bucharest", בולגריה: "Sofia", תאילנד: "Bangkok", "ארה״ב": "New York", אמריקה: "New York",
+  "ארצות הברית": "New York", קנדה: "Toronto", גאורגיה: "Tbilisi", ספרד: "Madrid", יוון: "Athens", פולין: "Warsaw",
+  טורקיה: "Istanbul", פורטוגל: "Lisbon", שווייץ: "Zurich", "צ׳כיה": "Prague", קוריאה: "Seoul", סין: "Shanghai",
+  הודו: "Mumbai", מקסיקו: "Mexico City", ברזיל: "São Paulo", ארגנטינה: "Buenos Aires", וייטנאם: "Ho Chi Minh City",
+  קפריסין: "Limassol", מרוקו: "Marrakesh", אנגליה: "London", בריטניה: "London", הולנד: "Amsterdam", בלגיה: "Brussels"
+};
+
+const ISRAEL_REGIONS = new Set(["north", "center", "jerusalem", "south"]);
+
+function findPlace(text) {
+  const lower = text.toLowerCase();
+  for (const [en, he] of Object.entries(EN_PLACES)) {
+    if (new RegExp(`\\b${en}\\b`).test(lower)) return { ...(findCity(he) || { city: he, region: "international" }), raw: en };
+  }
+  const hit = findCity(text);
+  return hit ? { ...hit, raw: hit.city } : null;
+}
+
+function understand(text) {
+  const place = findPlace(text);
+  const styles = STYLE_WORDS.filter(([re]) => re.test(text)).map(([, cat]) => cat);
+  const placeWords = new Set(normalize(place?.raw || "").split(" "));
+  const keywords = normalize(text)
+    .split(" ")
+    .filter((w) => w.length > 1 && !STOPWORDS.has(w) && !STOPWORDS.has(stripPrefix(w)))
+    .filter((w) => !placeWords.has(w) && !placeWords.has(w.replace(/^ו?[בלמהשכ]/, "")))
+    .filter((w) => !STYLE_WORDS.some(([re]) => re.test(w)));
+  const wants = {
+    popular: /נצפ|פופולר|ויראל|הכי אהוב|popular|viral/i.test(text),
+    newest: /חדש|אחרון|latest|newest/i.test(text),
+    greeting: /^\s*(היי|הי|שלום|אהלן|hello|hi|hey)[\s!.,]*$/i.test(text),
+    help: /^\s*(עזרה|help|\?)\s*$/i.test(text)
+  };
+  return { text, place, styles, keywords, wants };
+}
+
+/* ---------------- 1. BURGERS.IL's own catalog ---------------- */
+
+let searchIndex = null;
+const indexReady = import("./data/search-index.js")
+  .then((m) => {
+    searchIndex = {};
+    for (const [id, v] of Object.entries(m.SEARCH_INDEX)) {
+      searchIndex[id] = { caption: normalize(v.caption), speech: normalize(v.speech) };
+    }
+  })
+  .catch(() => {
+    searchIndex = {};
+  });
+
+const CATALOG = VIDEOS.map((v) => ({
+  v,
+  name: normalize(v.name),
+  city: normalize(v.city),
+  region: v.regionId,
+  cats: v.categories,
+  tags: v.reel?.tags || [],
+  nonBurger: v.categories.includes("לא רק המבורגרים")
+}));
+
+function placeScore(entry, place, idx) {
+  if (!place) return 1;
+  const p = normalize(place.city);
+  if (entry.city && (entry.city === p || hasPlace(entry.city, p))) return 100;
+  if (hasPlace(entry.name, p)) return 80;
+  if (idx && hasPlace(idx.caption, p)) return 40;
+  return 0;
+}
+
+function searchCatalog(q) {
+  const results = [];
+  for (const entry of CATALOG) {
+    const idx = searchIndex?.[entry.v.id];
+    let score = placeScore(entry, q.place, idx);
+    if (!score) continue;
+
+    for (const style of q.styles) {
+      const tagged =
+        entry.cats.includes(style) ||
+        (style === "סמאש בורגר" && entry.tags.includes("smash")) ||
+        (style === "כשר" && entry.tags.includes("kosher"));
+      if (!tagged) {
+        score = 0;
+        break;
+      }
+      score += 30;
+    }
+    if (!score) continue;
+
+    for (const word of q.keywords) {
+      if (hasWord(entry.name, word)) score += 60;
+      else if (hasWord(entry.city, word)) score += 40;
+      else if (idx && hasWord(idx.caption, word)) score += 20;
+      else if (idx && hasWord(idx.speech, word)) score += 8;
+      else {
+        score = 0;
+        break;
+      }
+    }
+    if (!score) continue;
+
+    // The question is about burgers: prefer actual place reviews over rankings / desserts.
+    if (entry.nonBurger) score -= 45;
+    if (!entry.v.named) score -= 20;
+    score += Math.log10((entry.v.reel?.views || entry.v.reel?.likes || 1) + 1) * 4;
+    results.push({ entry, score });
+  }
+  results.sort((a, b) => b.score - a.score);
+  // One card per place: several reels about the same spot collapse into the best one.
+  const seen = new Set();
+  return results.filter(({ entry }) => {
+    const key = entry.name.split(" — ")[0];
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/* ---------------- 2. Open web map data (unverified) ---------------- */
+
+const webCache = new Map();
+
+async function fetchJson(url, init) {
+  const res = await fetch(url, init);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function geocode(place) {
+  const url = `${NOMINATIM}?format=jsonv2&limit=1&addressdetails=1&accept-language=he,en&q=${encodeURIComponent(place)}`;
+  const [hit] = await fetchJson(url);
+  return hit || null;
+}
+
+/** Big chains are still listed (they are real burgers), but after independent places. */
+const CHAINS = /mcdonald|burger king|kfc|wendy|five guys|shake shack|mos burger|freshness|lotteria|carl'?s jr|jack in the box|in-n-out|whataburger|subway|hesburger|max burgers|burgeranch|מקדונלד|בורגר קינג|בורגראנץ/i;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Burger places from OpenStreetMap's Nominatim, inside the place's area (or its whole country). */
+async function nominatimBurgers(hit, isCountry) {
+  const params = new URLSearchParams({
+    format: "jsonv2",
+    q: "burger",
+    limit: "40",
+    addressdetails: "1",
+    extratags: "1",
+    "accept-language": "he,en"
+  });
+  const cc = hit.address?.country_code;
+  if (isCountry && cc) {
+    params.set("countrycodes", cc);
+  } else if (hit.boundingbox) {
+    const [s, n, w, e] = hit.boundingbox.map(Number);
+    params.set("viewbox", `${w},${n},${e},${s}`);
+    params.set("bounded", "1");
+  }
+  return fetchJson(`${NOMINATIM}?${params}`);
+}
+
+async function searchWeb(placeName) {
+  const key = normalize(placeName);
+  if (webCache.has(key)) return webCache.get(key);
+  const viaCity = COUNTRY_CITY[placeName.trim()];
+  const hit = await geocode(viaCity || placeName);
+  if (!hit) return { place: null, items: [] };
+  const isCountry = !viaCity && hit.addresstype === "country";
+  await sleep(1100); // Nominatim usage policy: at most one request per second.
+  const found = await nominatimBurgers(hit, isCountry);
+  const items = (found || [])
+    .filter((p) => ["fast_food", "restaurant", "cafe", "pub", "bar", "food_court"].includes(p.type) || /burger/i.test(p.name || ""))
+    .map((p) => {
+      const a = p.address || {};
+      const t = p.extratags || {};
+      const name = p.name || p.namedetails?.name || "";
+      return {
+        name,
+        nameEn: "",
+        city: a.city || a.town || a.village || a.suburb || "",
+        street: [a.road, a.house_number].filter(Boolean).join(" "),
+        website: t.website || t["contact:website"] || "",
+        chain: Boolean(t.brand || t["brand:wikidata"]) || CHAINS.test(name),
+        osm: `https://www.openstreetmap.org/${p.osm_type}/${p.osm_id}`,
+        maps: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name} ${p.lat},${p.lon}`)}`
+      };
+    })
+    .filter((x) => x.name);
+  // Independent places with more details first; chains (McDonald's & co.) last.
+  items.sort((a, b) => a.chain - b.chain || Boolean(b.website) - Boolean(a.website) || Boolean(b.street) - Boolean(a.street));
+  const unique = [];
+  const names = new Set();
+  for (const it of items) {
+    const k = normalize(it.name);
+    if (names.has(k)) continue;
+    names.add(k);
+    unique.push(it);
+  }
+  const result = {
+    place: hit.display_name?.split(",").slice(0, 2).join(",") || placeName,
+    viaCity: viaCity ? hit.name || viaCity : "",
+    items: unique.slice(0, MAX_WEB)
+  };
+  webCache.set(key, result);
+  return result;
+}
+
+/* ---------------- 3. Wikipedia, for general "what is…" questions (unverified) ---------------- */
+
+async function searchWikipedia(question) {
+  const term = normalize(question)
+    .split(" ")
+    .filter((w) => !STOPWORDS.has(w) && !/^(מה|זה|זאת|מהו|מהי|למה|איך|האם|הסבר|what|is|why|how)$/.test(w))
+    .join(" ");
+  if (!term) return null;
+  const search = await fetchJson(
+    `https://he.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch=${encodeURIComponent(term)}`
+  );
+  const title = search?.query?.search?.[0]?.title;
+  if (!title) return null;
+  const page = await fetchJson(`https://he.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
+  return page?.extract ? { title: page.title, extract: page.extract, url: page.content_urls?.desktop?.page } : null;
+}
+
+/* ---------------- UI ---------------- */
+
+const esc = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const compact = new Intl.NumberFormat("he-IL", { notation: "compact", maximumFractionDigits: 1 });
+
+const SUGGESTIONS = ["מה אפשר לעשות באתר?", "המבורגר מומלץ ביפן", "סמאש בחיפה", "מי מאחורי העמוד?", "מה זו סדרת 30 הימים?", "המבורגר כשר בתל אביב", "מה ההבדל בין סמאש לרגיל?", "מה הכי נצפה?", "איזו מידת עשייה?"];
+
+const els = {};
+
+function buildUi() {
+  const fab = document.createElement("button");
+  fab.type = "button";
+  fab.className = "chat-fab";
+  fab.setAttribute("aria-haspopup", "dialog");
+  fab.setAttribute("aria-controls", "chat-panel");
+  fab.setAttribute("aria-expanded", "false");
+  fab.innerHTML = `<span class="chat-fab-icon" aria-hidden="true">🍔</span><span class="chat-fab-label">בורגר-בוט</span>`;
+
+  const panel = document.createElement("section");
+  panel.id = "chat-panel";
+  panel.className = "chat-panel";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", "בורגר-בוט — עוזר החיפוש של BURGERS.IL");
+  panel.hidden = true;
+  panel.innerHTML = `
+    <header class="chat-head">
+      <div class="chat-avatar" aria-hidden="true">🍔</div>
+      <div class="chat-title">
+        <strong>בורגר-בוט</strong>
+        <small>מחפש קודם אצל BURGERS.IL, ורק אז ברשת</small>
+      </div>
+      <button type="button" class="chat-close" aria-label="סגירת הצ׳אט">✕</button>
+    </header>
+    <div class="chat-log" role="log" aria-live="polite" aria-relevant="additions"></div>
+    <div class="chat-suggestions" role="group" aria-label="שאלות לדוגמה"></div>
+    <form class="chat-form" autocomplete="off">
+      <label class="visually-hidden" for="chat-input">השאלה שלך</label>
+      <input id="chat-input" class="chat-input" type="text" maxlength="160" dir="auto"
+        placeholder="למשל: המבורגר מומלץ ביפן" />
+      <button type="submit" class="chat-send" aria-label="שליחה">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 11.5 20 4l-6.8 17-2.6-7.2L3 11.5z" fill="currentColor" transform="scale(-1 1) translate(-24 0)"/></svg>
+      </button>
+    </form>`;
+
+  document.body.append(fab, panel);
+  Object.assign(els, {
+    fab,
+    panel,
+    log: panel.querySelector(".chat-log"),
+    form: panel.querySelector(".chat-form"),
+    input: panel.querySelector(".chat-input"),
+    suggestions: panel.querySelector(".chat-suggestions"),
+    close: panel.querySelector(".chat-close")
+  });
+
+  els.suggestions.innerHTML = SUGGESTIONS.map((s) => `<button type="button" class="chat-chip">${esc(s)}</button>`).join("");
+  els.suggestions.addEventListener("click", (e) => {
+    const chip = e.target.closest(".chat-chip");
+    if (chip) ask(chip.textContent);
+  });
+  fab.addEventListener("click", () => toggle(true));
+  document.getElementById("ask-bot-btn")?.addEventListener("click", () => toggle(true));
+  els.close.addEventListener("click", () => toggle(false));
+  els.form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = els.input.value.trim();
+    if (text) ask(text);
+  });
+  panel.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") toggle(false);
+  });
+  els.log.addEventListener("click", (e) => {
+    if (e.target.closest('a[href^="#"]')) {
+      toggle(false);
+      return;
+    }
+    const open = e.target.closest("[data-open]");
+    if (open) {
+      dispatchEvent(new CustomEvent("burgers:open", { detail: open.dataset.open }));
+      return;
+    }
+    const category = e.target.closest("[data-category]");
+    if (category) {
+      toggle(false);
+      dispatchEvent(new CustomEvent("burgers:category", { detail: category.dataset.category }));
+      return;
+    }
+    const show = e.target.closest("[data-search]");
+    if (show) {
+      toggle(false);
+      dispatchEvent(new CustomEvent("burgers:search", { detail: show.dataset.search }));
+    }
+  });
+
+  addMessage(
+    "bot",
+    `<p>היי! אני <strong>בורגר-בוט</strong> 🍔</p>
+     <p>אפשר לשאול אותי על העמוד, על המבורגרים, או לבקש המלצה בכל מקום בעולם. קודם אבדוק בכל ${VIDEOS.length} הסרטונים של BURGERS.IL (כולל מה שנאמר בהם), ואם הערוץ עוד לא היה שם, אחפש ברשת ואסמן בבירור שזה מידע לא מאומת.</p>`
+  );
+}
+
+function toggle(open) {
+  els.panel.hidden = !open;
+  els.fab.setAttribute("aria-expanded", String(open));
+  els.fab.classList.toggle("is-open", open);
+  if (open) els.input.focus();
+  else els.fab.focus();
+}
+
+function addMessage(who, html) {
+  const msg = document.createElement("div");
+  msg.className = `chat-msg chat-msg--${who}`;
+  msg.innerHTML = html;
+  els.log.appendChild(msg);
+  els.log.scrollTop = els.log.scrollHeight;
+  return msg;
+}
+
+function typing() {
+  return addMessage("bot", `<span class="chat-typing" aria-label="מחפש…"><i></i><i></i><i></i></span>`);
+}
+
+function videoCard(v) {
+  const reel = v.reel || {};
+  const metric = reel.views ? `▶ ${compact.format(reel.views)}` : reel.likes ? `❤️ ${compact.format(reel.likes)}` : "";
+  const badge = reel.series?.kind === "day" ? `יום ${reel.series.n}${reel.series.of ? `/${reel.series.of}` : ""}` : "";
+  return `
+    <button type="button" class="chat-card" data-open="${esc(v.id)}">
+      <img src="${esc(reel.poster || "")}" alt="" loading="lazy" decoding="async" />
+      <span class="chat-card-body">
+        <strong>${esc(v.name)}</strong>
+        <small>📍 ${esc(v.city || v.regionLabel)}${metric ? ` · ${metric}` : ""}${badge ? ` · ${badge}` : ""}</small>
+        <span class="chat-card-cta">▶ צפו בטיזר</span>
+      </span>
+    </button>`;
+}
+
+function verifiedReply(q, hits) {
+  const where = q.place ? ` ב${esc(q.place.city)}` : "";
+  const top = hits.slice(0, MAX_LOCAL).map(({ entry }) => videoCard(entry.v)).join("");
+  const more = hits.length > MAX_LOCAL ? `<button type="button" class="chat-link" data-search="${esc(q.text)}">הצג את כל ${hits.length} התוצאות באתר ←</button>` : "";
+  return `
+    <p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p>
+    <p>מצאתי ${hits.length === 1 ? "סרטון אחד" : `${hits.length} סרטונים`} של הערוץ${where}:</p>
+    <div class="chat-cards">${top}</div>${more}`;
+}
+
+function webReply(q, placeName, web) {
+  const google = `https://www.google.com/search?q=${encodeURIComponent(`best burger ${q.place?.raw || placeName}`)}`;
+  const warning = `
+    <div class="chat-warning" role="note">
+      <strong>⚠️ מידע זה לא אומת על ידי חבר המושבעים של הבורגריסטים</strong>
+      <span>BURGERS.IL עוד לא ביקרו כאן. הרשימה נלקחה מנתוני מפה פתוחים (OpenStreetMap) ויכולה להיות חלקית או לא עדכנית.</span>
+    </div>`;
+  if (!web.items.length) {
+    return `
+      <p>לא מצאתי אצל BURGERS.IL סרטון ${q.place ? `מ${esc(q.place.city)}` : "על זה"}, וגם בנתוני המפה הפתוחים אין המבורגריות מתויגות באזור.</p>
+      ${warning}
+      <a class="chat-link" href="${google}" target="_blank" rel="noopener noreferrer">חפשו בגוגל ←</a>`;
+  }
+  const list = web.items
+    .map(
+      (it) => `
+      <li class="chat-web-item">
+        <strong>${esc(it.name)}</strong>${it.nameEn ? ` <span dir="ltr" class="chat-web-en">${esc(it.nameEn)}</span>` : ""}
+        ${it.chain ? `<span class="chat-web-chain">רשת</span>` : ""}
+        <small>${esc([it.street, it.city].filter(Boolean).join(", "))}</small>
+        <span class="chat-web-links">
+          <a href="${esc(it.maps)}" target="_blank" rel="noopener noreferrer">מפה</a>
+          ${it.website ? `<a href="${esc(it.website)}" target="_blank" rel="noopener noreferrer">אתר</a>` : ""}
+          <a href="${esc(it.osm)}" target="_blank" rel="noopener noreferrer">OSM</a>
+        </span>
+      </li>`
+    )
+    .join("");
+  return `
+    <p>BURGERS.IL עוד לא סיקרו ${q.place ? `את ${esc(q.place.city)}` : "את המקום הזה"}, אז חיפשתי ברשת${web.viaCity ? `, ב${esc(web.viaCity)}` : web.place ? ` (${esc(web.place)})` : ""}:</p>
+    ${warning}
+    <ol class="chat-web">${list}</ol>
+    <a class="chat-link" href="${google}" target="_blank" rel="noopener noreferrer">עוד תוצאות בגוגל ←</a>
+    <p class="chat-hint">היו שם? שלחו המלצה ל-<a href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer" dir="ltr">@burgers.il</a> 🍔</p>`;
+}
+
+let lastPlace = null;
+
+async function ask(text) {
+  els.input.value = "";
+  addMessage("user", `<p dir="auto">${esc(text)}</p>`);
+  const q = understand(text);
+  // Follow-ups like "ומה עם כשר?" keep the place from the previous question.
+  if (!q.place && lastPlace && (q.styles.length || /^\s*(ו|ומה|ואם|ויש|and)/.test(text))) q.place = lastPlace;
+  if (q.place) lastPlace = q.place;
+  const wait = typing();
+  const explain = EXPLAIN_RE.test(text.trim());
+  try {
+    const known = matchKnowledge(text);
+    const isAboutPage = known && (known.entry.weight ?? 1) >= 1;
+    if (known && (explain || (isAboutPage && !q.place) || (!q.place && !q.keywords.length && !q.styles.length))) {
+      wait.innerHTML = typeof known.entry.answer === "function" ? known.entry.answer(STATS) : known.entry.answer;
+      return;
+    }
+    if (q.wants.greeting || q.wants.help) {
+      wait.innerHTML = `<p>אפשר לשאול אותי <strong>על העמוד</strong> (״מי מאחורי העמוד?״, ״כמה סרטונים יש?״, ״מה זו סדרת 30 הימים?״), <strong>על המבורגרים</strong> (״מה ההבדל בין סמאש לרגיל?״, ״איזו מידת עשייה?״) או <strong>לבקש המלצה</strong>. למשל: <em>״סמאש בחיפה״</em>, <em>״המבורגר כשר בירושלים״</em> או <em>״המבורגר מומלץ ביפן״</em>. אפשר גם לשאול על שם של מקום.</p>`;
+      return;
+    }
+    if ((q.wants.popular || q.wants.newest) && !q.place && !q.keywords.length && !q.styles.length) {
+      const list = [...VIDEOS]
+        .filter((v) => !v.categories.includes("לא רק המבורגרים") && v.named)
+        .sort((a, b) =>
+          q.wants.popular
+            ? (b.reel?.views || 0) - (a.reel?.views || 0)
+            : (b.reel?.uploadDate || "").localeCompare(a.reel?.uploadDate || "")
+        )
+        .slice(0, MAX_LOCAL);
+      wait.innerHTML = `<p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p><p>${q.wants.popular ? "ההמבורגרים הכי נצפים בערוץ" : "הסרטונים החדשים בערוץ"}:</p><div class="chat-cards">${list.map(videoCard).join("")}</div>`;
+      return;
+    }
+
+    await indexReady;
+    const hits = searchCatalog(q);
+    if (hits.length) {
+      wait.innerHTML = verifiedReply(q, hits);
+      return;
+    }
+
+    if (explain && !q.place) {
+      const wiki = await searchWikipedia(text);
+      if (wiki) {
+        wait.innerHTML = `
+          <p><strong>${esc(wiki.title)}</strong></p><p>${esc(wiki.extract)}</p>
+          <div class="chat-warning" role="note"><strong>⚠️ מידע זה לא אומת על ידי חבר המושבעים של הבורגריסטים</strong><span>מקור: ויקיפדיה.</span></div>
+          ${wiki.url ? `<a class="chat-link" href="${esc(wiki.url)}" target="_blank" rel="noopener noreferrer">לערך המלא ←</a>` : ""}`;
+        return;
+      }
+    }
+
+    const placeName = q.place?.city || q.keywords.join(" ");
+    if (!placeName) {
+      wait.innerHTML = `<p>לא מצאתי סרטון שמתאים לזה 🤔 נסו לציין עיר או מדינה, למשל <em>״סמאש בתל אביב״</em>.</p>`;
+      return;
+    }
+    if (q.place && ISRAEL_REGIONS.has(q.place.region) && q.styles.length) {
+      // Israel is the channel's home turf: say so before going to the web.
+      wait.innerHTML = `<p>אין אצל BURGERS.IL סרטון ${esc(q.styles.join(" + "))} ב${esc(q.place.city)}, בודק ברשת…</p>`;
+      wait.appendChild(typing());
+    }
+    const web = await searchWeb(placeName);
+    wait.innerHTML = webReply(q, placeName, web);
+  } catch {
+    wait.innerHTML = `<p>החיפוש ברשת לא הצליח כרגע (אולי אין חיבור). נסו שוב בעוד רגע, או <a href="https://www.google.com/search?q=${encodeURIComponent(`best burger ${text}`)}" target="_blank" rel="noopener noreferrer">חפשו בגוגל</a>.</p>`;
+  } finally {
+    els.log.scrollTop = els.log.scrollHeight;
+  }
+}
+
+buildUi();
+
+// Exposed for console checks / tests.
+window.__burgerBot = { understand, searchCatalog: (t) => indexReady.then(() => searchCatalog(understand(t))), searchWeb };

@@ -1,5 +1,6 @@
 import { BURGER_IMAGES, REGIONS } from "./data/restaurants.js";
 import { EPISODE_TOTAL, TEASER_SECONDS, VIDEOS } from "./data/videos.js";
+import { normalize } from "./search-core.js";
 
 const FAVORITES_KEY = "burgers_il_favorites_v1";
 const INSTAGRAM_PROFILE = "https://www.instagram.com/burgers.il/";
@@ -226,21 +227,6 @@ function episodeBadge(item) {
 /* ------------------------------------------------------------------ */
 /* Filtering                                                           */
 /* ------------------------------------------------------------------ */
-
-/**
- * Hebrew-friendly normalization: drops niqqud, quote/geresh marks and punctuation,
- * folds final letters (ם→מ ...) and case, so "צ׳נטרו", "צ'נטרו" and "צנטרו" all match.
- */
-const FINAL_LETTERS = { ך: "כ", ם: "מ", ן: "נ", ף: "פ", ץ: "צ" };
-function normalize(text) {
-  return String(text || "")
-    .toLowerCase()
-    .replace(/[֑-ׇ]/g, "")
-    .replace(/[׳״'"`’‘“”]/g, "")
-    .replace(/[ךםןףץ]/g, (c) => FINAL_LETTERS[c])
-    .replace(/[^\p{L}\p{N}@._]+/gu, " ")
-    .trim();
-}
 
 /** Full caption + speech transcript per reel; loaded lazily after first paint. */
 let searchIndex = null;
@@ -1264,8 +1250,23 @@ document.querySelectorAll("[data-ig-profile]").forEach((a) => {
   a.href = INSTAGRAM_PROFILE;
 });
 
+/** Live numbers in the About section. */
+function fillAboutStats() {
+  const views = RESTAURANTS.reduce((sum, r) => sum + (r.reel?.views || 0), 0);
+  const cities = new Set(RESTAURANTS.filter((r) => r.city && r.named !== false).map((r) => r.city)).size;
+  const values = {
+    total: new Intl.NumberFormat("he-IL").format(RESTAURANTS.length),
+    views: compactNumber.format(views),
+    cities: new Intl.NumberFormat("he-IL").format(cities)
+  };
+  document.querySelectorAll("[data-stat]").forEach((el) => {
+    if (values[el.dataset.stat]) el.textContent = values[el.dataset.stat];
+  });
+}
+
 initEvents();
 initSeriesCta();
+fillAboutStats();
 readUrl();
 initEmberParticles();
 render();
@@ -1277,4 +1278,23 @@ if (linkedPlace) openPlace(linkedPlace);
 // Caption/transcript matches become available once the search index loads.
 indexReady.then(() => {
   if (state.query.trim()) render();
+});
+
+/* Bridge for the chat assistant (chat.js): open a video, or run a search in the grid. */
+addEventListener("burgers:open", (event) => {
+  openPlace(RESTAURANTS.find((r) => r.id === event.detail));
+});
+addEventListener("burgers:category", (event) => {
+  resetFilters();
+  state.category = String(event.detail || "all");
+  render();
+  els.resultsSummary.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+});
+addEventListener("burgers:search", (event) => {
+  resetFilters();
+  state.query = String(event.detail || "");
+  els.searchInput.value = state.query;
+  els.clearSearchBtn.hidden = !state.query;
+  render();
+  els.resultsSummary.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
 });

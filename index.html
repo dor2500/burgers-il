@@ -39,6 +39,11 @@
     <div class="hero-floaters" id="hero-floaters" aria-hidden="true"></div>
 
     <div class="container hero-inner">
+      <nav class="top-links" aria-label="ניווט ראשי">
+        <a href="#about">אודות</a>
+        <a href="#about-features">מה יש באתר</a>
+        <a href="#restaurants-grid">כל הסרטונים</a>
+      </nav>
       <div class="brand-lockup">
         <div class="brand-badge-wrap">
           <div class="brand-badge" aria-hidden="true">
@@ -108,6 +113,10 @@
         </div>
 
         <div class="hero-cta-group">
+          <button type="button" id="ask-bot-btn" class="btn-ask-bot">
+            <span aria-hidden="true">💬</span>
+            <span>שאלו את בורגר-בוט</span>
+          </button>
           <button type="button" id="random-picker-btn" class="btn-random">
             <span class="btn-random-icon" aria-hidden="true">🎲</span>
             <span>הגרל לי המבורגר</span>
@@ -215,11 +224,101 @@
     <div id="restaurants-grid" class="restaurants-grid"></div>
   </main>
 
+  <section class="about" id="about" aria-labelledby="about-title">
+    <div class="container">
+      <header class="about-head">
+        <span class="about-kicker">אודות</span>
+        <h2 id="about-title" class="about-title">כל ההמבורגרים של BURGERS.IL, במקום אחד</h2>
+        <p class="about-lead">
+          <strong dir="ltr">@burgers.il</strong>, ״עמוד ההמבורגרים של ישראל״, הוא העמוד של רועי, ״איש ההמבורגרים״,
+          שמסקר מאז 2021 המבורגריות בכל הארץ ובעולם. האתר הזה מרכז את כל
+          <strong data-stat="total">913</strong> הסרטונים של הערוץ
+          (<strong data-stat="views">13 מיליון</strong> צפיות, <strong data-stat="cities">200</strong> ערים ומקומות)
+          ומאפשר למצוא בדיוק את ההמבורגר שמתאים לכם.
+        </p>
+      </header>
+
+      <h3 class="about-sub" id="about-features">מה אפשר לעשות באתר</h3>
+      <ul class="features">
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">🎬</span>
+          <strong>טיזר לכל סרטון</strong>
+          <p>כל כרטיס מנגן את 5 השניות הראשונות של הריל: במעבר עכבר במחשב, ובגלילה בטלפון. את הסקירה המלאה רואים באינסטגרם, בלחיצה על ״לשאר הסרטון באינסטגרם״.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">🔎</span>
+          <strong>חיפוש שבודק גם את הסרטונים</strong>
+          <p>חפשו שם של מקום, עיר, מנה או רוטב. החיפוש בודק גם את הכיתוב המלא וגם <em>את מה שנאמר בסרטון</em> (תמלול קולי), ומסמן את המשפט שבו נמצאה ההתאמה. קיצור מקלדת: <kbd>/</kbd></p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">💬</span>
+          <strong>בורגר-בוט</strong>
+          <p>צ׳אט שעונה על שאלות על העמוד ועל המבורגרים, וממליץ על מקומות. קודם הוא מחפש בסרטונים של BURGERS.IL (✅ נבדק), ורק אם אין, ברשת, עם אזהרה ברורה שהמידע לא אומת.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">🔥</span>
+          <strong>הכי נצפים</strong>
+          <p>הטופ 10 של הערוץ לפי מספר הצפיות האמיתי באינסטגרם. לחיצה פותחת את הסרטון.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">🏆</span>
+          <strong>סדרת 30 הימים</strong>
+          <p>״מחפש את ההמבורגר הכי טוב בישראל״: כל 30 הפרקים לפי הסדר, עם תג ״יום X מתוך 30״ על כל כרטיס.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">🗺️</span>
+          <strong>סינון לפי אזור, עיר וסגנון</strong>
+          <p>צפון, מרכז, ירושלים, דרום, חו״ל וארה״ב. בחירת עיר, וסגנונות כמו סמאש, כשר, דיינר, קריספי צ׳יקן, דירוגים והשוואות, ו״לא רק המבורגרים״.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">⇅</span>
+          <strong>מיון</strong>
+          <p>מהחדש לישן, מההתחלה (מהסרטון הראשון ב-2021), הכי נצפים, או לפי א-ת.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">♥</span>
+          <strong>מועדפים</strong>
+          <p>שמרו מקומות בלחיצה על הלב והציגו רק אותם. הרשימה נשמרת בדפדפן שלכם בלבד.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">🎲</span>
+          <strong>הגרל לי המבורגר</strong>
+          <p>לא יודעים מה לאכול? הגרלה מתוך מה שמסונן כרגע. אפשר לסנן קודם לעיר שלכם ואז להגריל.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">🔗</span>
+          <strong>קישורי שיתוף</strong>
+          <p>לכל מקום יש קישור ישיר (כפתור השיתוף בכרטיס), וגם חיפוש וסינון נשמרים בכתובת, כך שאפשר לשלוח לחבר בדיוק את מה שאתם רואים.</p>
+        </li>
+      </ul>
+
+      <div class="about-notes">
+        <div class="about-note">
+          <strong>✅ מה נחשב ״נבדק״?</strong>
+          <p>כל מקום באתר הוא מקום ש-BURGERS.IL צילמו עליו סרטון. שמות המקומות והערים נלקחו מהכיתוב, מהתמלול ומבדיקה ידנית. ריל שהמקום שלו לא זוהה בוודאות מוצג עם שורת הפתיחה של הכיתוב שלו.</p>
+        </div>
+        <div class="about-note about-note--warn">
+          <strong>⚠️ מידע מהרשת</strong>
+          <p>כשבורגר-בוט לא מוצא תשובה אצל BURGERS.IL, הוא מביא מידע ממקורות פתוחים (OpenStreetMap, ויקיפדיה). המידע הזה <strong>לא אומת על ידי חבר המושבעים של הבורגריסטים</strong> ומסומן ככזה.</p>
+        </div>
+        <div class="about-note">
+          <strong>📩 יש לכם המלצה?</strong>
+          <p>שלחו הודעה ל-<a data-ig-profile href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer" dir="ltr">@burgers.il</a> באינסטגרם. רוב הפרקים בסדרה נולדו מהמלצות של עוקבים.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <footer class="site-footer">
     <div class="container footer-inner">
       <p>
         <strong dir="ltr">BURGERS.IL</strong> — מדריך ההמבורגרים המאושרים בישראל ובעולם 🍔
       </p>
+      <nav class="footer-links" aria-label="קישורים">
+        <a href="#about">אודות ומה יש באתר</a>
+        <a href="#restaurants-grid">כל הסרטונים</a>
+        <a data-ig-profile href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer">אינסטגרם</a>
+      </nav>
       <p class="footer-note">
         באתר מוצגים רק פתיחי הסרטונים. הסקירות המלאות נמצאות ברילס הרשמיים של
         <a data-ig-profile href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer" dir="ltr">@burgers.il</a>.
@@ -253,5 +352,6 @@
 
   <script type="module" src="app.js"></script>
   <script type="module" src="effects.js"></script>
+  <script type="module" src="chat.js"></script>
 </body>
 </html>
