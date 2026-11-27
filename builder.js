@@ -80,7 +80,23 @@ function init() {
     announce(`נוסף ${BY_ID[id].label}`);
   });
 
+  // "ההמבורגר מוכן!": the top bun slams down, an ORDER UP! stamp lands, the bell rings.
+  root.querySelector(".bb-done").addEventListener("click", () => {
+    if (!layers.length) {
+      announce("קודם תוסיפו משהו להמבורגר 🙂");
+      return;
+    }
+    stack.classList.remove("is-slam");
+    root.querySelector(".bb-stamp").classList.remove("is-on");
+    void stack.offsetWidth;
+    stack.classList.add("is-slam");
+    root.querySelector(".bb-stamp").classList.add("is-on");
+    dispatchEvent(new CustomEvent("burgers:order-up"));
+    announce(`${burgerName()} מוכן!`);
+  });
+
   resetBtn.addEventListener("click", () => {
+    root.querySelector(".bb-stamp").classList.remove("is-on");
     layers.length = 0;
     layersEl.innerHTML = "";
     results.innerHTML = "";

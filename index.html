@@ -131,6 +131,7 @@
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg>
             <span dir="ltr">@burgers.il</span>
           </a>
+          <button type="button" id="sfx-toggle" class="btn-sfx" aria-pressed="false">🔈 אפקטים קוליים</button>
           <button type="button" id="share-site-btn" class="btn-share-site" title="שתף או העתק את קישור האתר">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M8.684 13.342C8.886 12.938 9 12.482 9 12C9 11.518 8.886 11.062 8.684 10.658M8.684 13.342L15.316 17.658M8.684 13.342C8.202 14.324 7.19 15 6 15C4.343 15 3 13.657 3 12C3 10.343 4.343 9 6 9C7.19 9 8.202 9.676 8.684 10.658M15.316 6.342L8.684 10.658M15.316 6.342C15.798 7.324 16.81 8 18 8C19.657 8 21 6.657 21 5C21 3.343 19.657 2 18 2C16.343 2 15 3.343 15 5C15 5.482 15.114 5.938 15.316 6.342ZM15.316 17.658C15.114 18.062 15 18.518 15 19C15 20.657 16.343 22 18 22C19.657 22 21 20.657 21 19C21 17.343 19.657 16 18 16C16.81 16 15.798 16.676 15.316 17.658Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -141,6 +142,8 @@
       </div>
     </div>
   </header>
+
+  <div class="ticker" id="ticker" role="marquee" aria-label="עובדות על BURGERS.IL"></div>
 
   <section class="popular" id="popular-section" aria-labelledby="popular-title">
     <svg class="cheese-drip" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true">
@@ -174,6 +177,7 @@
         <div class="bb-chips" role="group" aria-label="תוספות"></div>
         <div class="bb-actions">
           <button type="button" class="bb-find" disabled>🔎 מצאו לי סרטון עם זה</button>
+          <button type="button" class="bb-done">🔔 ההמבורגר מוכן!</button>
           <button type="button" class="bb-reset">↺ לפרק</button>
         </div>
         <div class="bb-results" aria-live="polite"></div>
@@ -185,6 +189,7 @@
           <div class="bb-layers"></div>
           <div class="bb-bun-bottom"></div>
         </div>
+        <div class="bb-stamp" aria-hidden="true">ORDER UP!</div>
         <p class="bb-name"></p>
         <p class="bb-kcal"></p>
         <span class="bb-live visually-hidden" aria-live="polite"></span>
@@ -198,16 +203,18 @@
         <h2 id="map-title" class="bb-title">🗺️ מפת ההמבורגרים</h2>
         <span class="map-count"></span>
       </div>
-      <p class="bb-sub">כל עיר ומדינה ש-BURGERS.IL צילמו בהן. לחצו על המבורגר כדי לראות את המקומות ולפתוח טיזר.</p>
-      <div class="map-zoom" role="group" aria-label="קפיצה לאזור">
-        <button type="button" data-zoom="32.1,34.95,7">🇮🇱 ישראל</button>
-        <button type="button" data-zoom="32.8,35.05,10">חיפה והצפון</button>
-        <button type="button" data-zoom="32.07,34.8,11">גוש דן</button>
-        <button type="button" data-zoom="48.5,15,4">🇪🇺 אירופה</button>
-        <button type="button" data-zoom="42,-100,3">🇺🇸 ארה״ב וקנדה</button>
-        <button type="button" data-zoom="25,30,2">🌍 העולם</button>
+      <p class="bb-sub">בחרו עיר כדי לראות אותה ב-Google Maps עם כל המקומות ש-BURGERS.IL צילמו בה. לחיצה על מקום מציגה אותו על המפה.</p>
+      <div class="map-zoom" role="group" aria-label="אזור">
+        <button type="button" data-scope="israel" class="is-active">🇮🇱 בארץ</button>
+        <button type="button" data-scope="abroad">✈️ בחו״ל</button>
       </div>
-      <div class="map-canvas" role="region" aria-label="מפה אינטראקטיבית"></div>
+      <div class="gmap">
+        <div class="gmap-side">
+          <div class="gmap-cities" role="group" aria-label="ערים"></div>
+          <div class="gmap-places" aria-live="polite"></div>
+        </div>
+        <iframe class="gmap-frame" title="מפת Google של המקום הנבחר" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+      </div>
     </div>
   </section>
 
@@ -311,7 +318,7 @@
         <li class="feature">
           <span class="feature-icon" aria-hidden="true">🗺️</span>
           <strong>מפת ההמבורגרים</strong>
-          <p>כל עיר ומדינה ש-BURGERS.IL צילמו בהן על מפה אחת, עם מספר הסרטונים בכל מקום וקפיצה מהירה לישראל, אירופה או ארה״ב.</p>
+          <p>בחרו עיר ותראו אותה ב-Google Maps עם כל המקומות ש-BURGERS.IL צילמו בה. לחיצה על מקום מציגה אותו על המפה, ויש גם כפתור לפתיחה באפליקציית Google Maps.</p>
         </li>
         <li class="feature">
           <span class="feature-icon" aria-hidden="true">🍔</span>
@@ -392,6 +399,11 @@
     </div>
   </section>
 
+  <div class="grill" aria-hidden="true">
+    <div class="conveyor" id="conveyor"></div>
+    <div class="grill-bars"></div>
+    <div class="flames"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
   <footer class="site-footer">
     <div class="container footer-inner">
       <p>
@@ -439,5 +451,6 @@
   <script type="module" src="builder.js"></script>
   <script type="module" src="reels.js"></script>
   <script type="module" src="map.js"></script>
+  <script type="module" src="fun.js"></script>
 </body>
 </html>

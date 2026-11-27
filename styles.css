@@ -3896,63 +3896,440 @@ kbd {
   border-color: var(--border-accent);
 }
 
-.map-canvas {
-  height: min(520px, 70vh);
+.map-zoom button.is-active {
+  border-color: var(--bun-gold);
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--cheese-glow);
+}
+
+.gmap {
+  display: grid;
+  grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+  gap: 14px;
+  height: min(560px, 75vh);
+}
+
+.gmap-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
   border-radius: 18px;
   border: 1px solid var(--border-subtle);
-  overflow: hidden;
-  background: #111;
+  background: var(--bg-card);
+  scrollbar-width: thin;
 }
 
-.map-pin span {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--s);
-  height: var(--s);
-  margin: calc(var(--s) / -2 + 20px) 0 0 calc(var(--s) / -2 + 20px);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.35), rgba(245, 158, 11, 0.08));
-  border: 2px solid var(--bun-gold);
-  font-size: calc(var(--s) * 0.45);
-  box-shadow: 0 0 16px rgba(245, 158, 11, 0.5);
+.gmap-cities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.map-pin b {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  min-width: 20px;
-  padding: 1px 5px;
-  border-radius: 10px;
+.gmap-city {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gmap-city b {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
   background: var(--ketchup-red);
   color: #fff;
-  font: 800 11px/1.4 "Heebo", sans-serif;
+  font-size: 0.7rem;
   text-align: center;
 }
 
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip {
-  background: #18181d;
-  color: #fafafa;
+.gmap-city.is-active,
+.gmap-city:hover {
+  border-color: var(--bun-gold);
 }
 
-.map-pop ul {
-  margin: 6px 0;
-  padding: 0 16px 0 0;
+.gmap-city.is-active {
+  background: rgba(245, 158, 11, 0.16);
 }
 
-.map-pop button {
+.gmap-places ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gmap-places li {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+}
+
+.gmap-places-title {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+}
+
+.gmap-place {
+  display: block;
+  width: 100%;
   border: 0;
   background: none;
-  padding: 2px 0;
-  color: var(--cheese-glow);
+  padding: 0;
+  color: var(--text-primary);
   font: inherit;
-  font-weight: 700;
+  font-weight: 800;
   text-align: start;
   cursor: pointer;
 }
 
-.map-pop small {
-  color: #a1a1aa;
+.gmap-place.is-active,
+.gmap-place:hover {
+  color: var(--cheese-glow);
 }
+
+.gmap-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+
+.gmap-actions button,
+.gmap-actions a,
+.map-all {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--cheese-glow);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.gmap-frame {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: #1b1b20;
+}
+
+@media (max-width: 760px) {
+  .gmap {
+    grid-template-columns: 1fr;
+    grid-template-rows: 340px auto;
+    height: auto;
+  }
+
+  .gmap-frame {
+    order: -1;
+  }
+
+  .gmap-side {
+    max-height: 420px;
+  }
+}
+/* ==========================================
+   Fun: ticker, tilt, reveal, sesame trail, sound toggle, grill, order-up
+   ========================================== */
+
+/* "Did you know" ticker */
+.ticker {
+  position: relative;
+  overflow: hidden;
+  border-block: 1px solid rgba(245, 158, 11, 0.25);
+  background: linear-gradient(90deg, #1c1207, #241606 50%, #1c1207);
+  padding-block: 9px;
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: tickerMove 60s linear infinite;
+}
+
+.ticker:hover .ticker-track {
+  animation-play-state: paused;
+}
+
+.ticker-group {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-inline-end: 18px;
+  white-space: nowrap;
+}
+
+.ticker-item {
+  color: #fde68a;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.ticker-dot {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+@keyframes tickerMove {
+  to {
+    transform: translateX(50%);
+  }
+}
+
+/* 3D tilt (vars set by fun.js) */
+.restaurant-card {
+  --rx: 0deg;
+  --ry: 0deg;
+  transform-style: preserve-3d;
+}
+
+.restaurant-card:hover {
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-6px);
+}
+
+/* Scroll reveal */
+.reveal {
+  opacity: 0;
+  transform: translateY(26px) scale(0.98);
+  transition: opacity 0.6s ease var(--reveal-delay, 0ms), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Sesame trail */
+.sesame {
+  position: fixed;
+  z-index: 60;
+  width: 5px;
+  height: 9px;
+  margin: -4px 0 0 -2px;
+  border-radius: 50%;
+  background: #fef3c7;
+  box-shadow: 0 0 6px rgba(254, 243, 199, 0.6);
+  pointer-events: none;
+  rotate: var(--rot);
+  animation: sesameFall 0.9s ease-in forwards;
+}
+
+@keyframes sesameFall {
+  to {
+    opacity: 0;
+    transform: translate(var(--drift), 40px);
+  }
+}
+
+/* Sound toggle */
+.btn-sfx {
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-sfx[aria-pressed="true"] {
+  border-color: #4ade80;
+  color: #bbf7d0;
+  background: rgba(34, 197, 94, 0.12);
+}
+
+/* Builder: done button, bun slam and ORDER UP stamp */
+.bb-done {
+  padding: 11px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(34, 197, 94, 0.5);
+  background: rgba(34, 197, 94, 0.14);
+  color: #bbf7d0;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bb-stack.is-slam .bb-bun-top {
+  animation: bunSlam 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bb-stack.is-slam {
+  animation: stackSquash 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes bunSlam {
+  0% {
+    transform: translateY(-140px) rotate(-10deg);
+  }
+  55% {
+    transform: translateY(6px) scaleY(0.85);
+  }
+}
+
+@keyframes stackSquash {
+  45% {
+    transform: scaleY(1);
+  }
+  60% {
+    transform: scaleY(0.86) scaleX(1.06);
+  }
+}
+
+.bb-stamp {
+  position: absolute;
+  z-index: 3;
+  top: 34%;
+  inset-inline-start: 50%;
+  translate: 50% 0;
+  padding: 6px 16px;
+  border: 4px solid #ef4444;
+  border-radius: 10px;
+  color: #ef4444;
+  font: 900 1.7rem/1 "Rubik", sans-serif;
+  letter-spacing: 0.08em;
+  opacity: 0;
+  transform: rotate(-14deg) scale(2.4);
+  pointer-events: none;
+  text-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+}
+
+[dir="rtl"] .bb-stamp {
+  translate: 50% 0;
+}
+
+.bb-stamp.is-on {
+  animation: stampIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.35s forwards;
+}
+
+@keyframes stampIn {
+  to {
+    opacity: 0.92;
+    transform: rotate(-14deg) scale(1);
+  }
+}
+
+/* Grill above the footer: conveyor of food over glowing bars and flames */
+.grill {
+  position: relative;
+  height: 118px;
+  overflow: hidden;
+  background: linear-gradient(180deg, transparent 0%, #120a05 55%, #1a0d05 100%);
+}
+
+.conveyor {
+  position: absolute;
+  top: 10px;
+  inset-inline: 0;
+  height: 44px;
+  border-bottom: 4px dashed #3f3f46;
+  overflow: hidden;
+}
+
+.conveyor-track {
+  display: flex;
+  width: max-content;
+  animation: tickerMove 28s linear infinite;
+}
+
+.conveyor-group {
+  display: flex;
+  gap: 46px;
+  padding-inline-end: 46px;
+  font-size: 30px;
+  line-height: 44px;
+}
+
+.conveyor-group span {
+  display: inline-block;
+  animation: conveyorBob 0.7s ease-in-out infinite alternate;
+}
+
+.conveyor-group span:nth-child(odd) {
+  animation-delay: 0.35s;
+}
+
+@keyframes conveyorBob {
+  to {
+    transform: translateY(-4px) rotate(-6deg);
+  }
+}
+
+.grill-bars {
+  position: absolute;
+  bottom: 30px;
+  inset-inline: 0;
+  height: 26px;
+  background: repeating-linear-gradient(90deg, #27272a 0 10px, transparent 10px 34px);
+  box-shadow: 0 -2px 18px rgba(234, 88, 12, 0.35);
+}
+
+.flames {
+  position: absolute;
+  bottom: -6px;
+  inset-inline: 0;
+  display: flex;
+  justify-content: space-around;
+  filter: blur(6px);
+}
+
+.flames i {
+  width: 70px;
+  height: 46px;
+  border-radius: 50% 50% 35% 35%;
+  background: radial-gradient(circle at 50% 80%, #fde047, #f97316 45%, rgba(220, 38, 38, 0.6) 70%, transparent 75%);
+  transform-origin: center bottom;
+  animation: flame 1.1s ease-in-out infinite alternate;
+}
+
+.flames i:nth-child(3n) { animation-duration: 0.8s; }
+.flames i:nth-child(3n + 1) { animation-duration: 1.35s; animation-delay: -0.4s; }
+.flames i:nth-child(2n) { animation-delay: -0.7s; }
+
+@keyframes flame {
+  from {
+    transform: scaleY(0.7) scaleX(1.05);
+    opacity: 0.75;
+  }
+  to {
+    transform: scaleY(1.25) scaleX(0.9);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track,
+  .conveyor-track,
+  .conveyor-group span,
+  .flames i {
+    animation: none !important;
+  }
+
+  .ticker-track {
+    flex-wrap: wrap;
+    width: auto;
+  }
+
+  .ticker-group[aria-hidden="true"] {
+    display: none;
+  }
+}
+

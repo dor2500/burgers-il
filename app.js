@@ -1164,6 +1164,7 @@ function pickRandomRestaurant() {
         }
         <button type="button" class="random-change">📍 להחליף אזור</button>`;
       extras.querySelector(".random-change").addEventListener("click", openRandomChooser);
+      dispatchEvent(new CustomEvent("burgers:picked", { detail: chosen.id }));
       els.modalBody.appendChild(extras);
       card.querySelector(".card-media")?.__player?.play();
       launchConfetti();
