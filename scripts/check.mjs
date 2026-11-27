@@ -4,7 +4,8 @@
  *  - every JS file parses (node --check)
  *  - curated data integrity: unique ids, valid regions, Instagram reel URLs, known categories
  *  - generated catalog integrity: unique ids, every teaser/poster file exists, search index complete
- *  - teasers really are trimmed (duration <= TEASER_SECONDS + tolerance), via ffprobe when available
+ *  - teasers really are trimmed: never longer than MAX_TEASER_SECONDS and matching their recorded cut
+ *    point (scripts/cutpoints.py), via ffprobe when available
  *  - every #id that app.js looks up exists in index.html
  */
 import { execFile, execFileSync } from "node:child_process";
@@ -35,7 +36,8 @@ for (const file of jsFiles) {
 
 const load = (file) => import(pathToFileURL(join(ROOT, "data", file)).href);
 const { RESTAURANTS, REGIONS } = await load("restaurants.js");
-const { VIDEOS, TEASER_SECONDS, EPISODE_TOTAL } = await load("videos.js");
+const { VIDEOS, MAX_TEASER_SECONDS = 8, EPISODE_TOTAL } = await load("videos.js");
+const DURATION_OF = new Map(VIDEOS.map((v) => [v.id, v.reel.teaserDuration]));
 const { SEARCH_INDEX } = await load("search-index.js");
 const { OVERRIDES, HIDDEN = {} } = await load("overrides.js");
 const appSource = readFileSync(join(ROOT, "app.js"), "utf8");
@@ -115,7 +117,9 @@ if (ffprobe) {
         const [id, file] = teasers[i++];
         const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file]);
         const d = Number.parseFloat(stdout);
-        if (!(d <= TEASER_SECONDS + 0.25)) fail(`${id}: teaser is ${d}s, expected <= ${TEASER_SECONDS}s`);
+        if (!(d <= MAX_TEASER_SECONDS + 0.25)) fail(`${id}: teaser is ${d}s, longer than ${MAX_TEASER_SECONDS}s`);
+        const expected = DURATION_OF.get(id);
+        if (expected && Math.abs(d - expected) > 0.3) fail(`${id}: teaser is ${d}s but its cut point is ${expected}s (rebuild with --force)`);
       }
     })
   );

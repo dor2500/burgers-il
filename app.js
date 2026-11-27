@@ -557,7 +557,8 @@ function createCardElement(item, staggerIndex = 0) {
   const reel = item.reel;
   const href = reelHref(item);
   const poster = reel?.poster || BURGER_IMAGES[item.index % BURGER_IMAGES.length];
-  const remaining = reel?.fullDuration ? Math.max(0, reel.fullDuration - TEASER_SECONDS) : null;
+  const teaserLen = reel?.teaserDuration || TEASER_SECONDS;
+  const remaining = reel?.fullDuration ? Math.max(0, reel.fullDuration - teaserLen) : null;
   const handle = reel?.handles?.[0];
   const match = contentMatch(item, queryWords());
 
@@ -577,7 +578,7 @@ function createCardElement(item, staggerIndex = 0) {
         muted
         playsinline
         disablepictureinpicture
-        aria-label="טיזר פתיחה של ${TEASER_SECONDS} שניות — ${escapeHtml(item.name)}"
+        aria-label="טיזר פתיחה של ${Math.round(teaserLen)} שניות — ${escapeHtml(item.name)}"
       ></video>
       <button type="button" class="teaser-play" aria-label="נגן את הטיזר של ${escapeHtml(item.name)}">${ICONS.play}</button>
       <button type="button" class="teaser-mute" aria-pressed="false">${ICONS.muted}</button>
@@ -609,7 +610,7 @@ function createCardElement(item, staggerIndex = 0) {
         >♥</button>
       </div>
       <div class="card-headline">
-        ${reel?.teaser ? `<span class="teaser-chip"><span class="rec-dot" aria-hidden="true"></span>טיזר ${TEASER_SECONDS} שנ׳</span>` : ""}
+        ${reel?.teaser ? `<span class="teaser-chip"><span class="rec-dot" aria-hidden="true"></span>טיזר ${Math.round(teaserLen)} שנ׳</span>` : ""}
         <h2 class="card-title" id="title-${item.id}">${escapeHtml(item.name)}</h2>
         <div class="card-location">
           <span aria-hidden="true">📍</span>
