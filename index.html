@@ -42,6 +42,7 @@
       <nav class="top-links" aria-label="ניווט ראשי">
         <a href="#about">אודות</a>
         <a href="#about-features">מה יש באתר</a>
+        <a href="#builder">בנו המבורגר</a>
         <a href="#restaurants-grid">כל הסרטונים</a>
       </nav>
       <div class="brand-lockup">
@@ -155,6 +156,33 @@
         <p class="popular-sub">הטופ 10 של הערוץ — לחצו לצפייה בטיזר</p>
       </div>
       <ol class="popular-row" id="popular-row"></ol>
+    </div>
+  </section>
+
+  <section class="builder" id="builder" aria-labelledby="builder-title">
+    <div class="container builder-inner">
+      <div class="bb-panel">
+        <span class="about-kicker">חדש</span>
+        <h2 id="builder-title" class="bb-title">🍔 בנו את ההמבורגר שלכם</h2>
+        <p class="bb-sub">לחצו על התוספות ותראו את ההמבורגר נבנה. אחר כך נמצא לכם סרטונים של BURGERS.IL שמדברים בדיוק על השילוב הזה.</p>
+        <div class="bb-chips" role="group" aria-label="תוספות"></div>
+        <div class="bb-actions">
+          <button type="button" class="bb-find" disabled>🔎 מצאו לי סרטון עם זה</button>
+          <button type="button" class="bb-reset">↺ לפרק</button>
+        </div>
+        <div class="bb-results" aria-live="polite"></div>
+      </div>
+      <div class="bb-stage">
+        <div class="bb-plate" aria-hidden="true"></div>
+        <div class="bb-stack" aria-hidden="true">
+          <div class="bb-bun-top"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="bb-layers"></div>
+          <div class="bb-bun-bottom"></div>
+        </div>
+        <p class="bb-name"></p>
+        <p class="bb-kcal"></p>
+        <span class="bb-live visually-hidden" aria-live="polite"></span>
+      </div>
     </div>
   </section>
 
@@ -281,9 +309,19 @@
           <p>שמרו מקומות בלחיצה על הלב והציגו רק אותם. הרשימה נשמרת בדפדפן שלכם בלבד.</p>
         </li>
         <li class="feature">
+          <span class="feature-icon" aria-hidden="true">🥚</span>
+          <strong>ביצת הפתעה</strong>
+          <p>הקלידו <kbd>burger</kbd> בכל מקום באתר, או לחצו 5 פעמים על הלוגו… 🍔🍔🍔</p>
+        </li>
+        <li class="feature">
           <span class="feature-icon" aria-hidden="true">🎲</span>
           <strong>הגרל לי המבורגר</strong>
-          <p>לא יודעים מה לאכול? הגרלה מתוך מה שמסונן כרגע. אפשר לסנן קודם לעיר שלכם ואז להגריל.</p>
+          <p>לא יודעים מה לאכול? בחרו אזור (צפון, מרכז, ירושלים, דרום, חו״ל, ארה״ב) או ״הפתיעו אותי״, וקבלו המבורגריה אקראית מתוך הסרטונים. יצא לכם חו״ל? יופיע גם קישור לטיסה ב-Google Flights ✈️</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">🧱</span>
+          <strong>בנו את ההמבורגר שלכם</strong>
+          <p>הרכיבו המבורגר מתוספות (צ׳דר, בייקון, חלפיניו, ביצת עין…), קבלו לו שם ו״ספירת קלוריות״ בהומור, ומצאו סרטונים שמדברים בדיוק על השילוב הזה.</p>
         </li>
         <li class="feature">
           <span class="feature-icon" aria-hidden="true">🔗</span>
@@ -353,5 +391,6 @@
   <script type="module" src="app.js"></script>
   <script type="module" src="effects.js"></script>
   <script type="module" src="chat.js"></script>
+  <script type="module" src="builder.js"></script>
 </body>
 </html>

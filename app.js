@@ -1018,16 +1018,83 @@ function launchConfetti() {
   }
 }
 
+/** Only real burger places are worth a random dinner: no memes, rankings or desserts. */
+const RANDOM_POOL = RESTAURANTS.filter((r) => r.named !== false && !r.categories.includes("לא רק המבורגרים") && r.city);
+const ABROAD = new Set(["international", "usa-canada"]);
+let randomRegion = "any";
+
+/** Step 1 of the random picker: where should the random burger be? */
+function openRandomChooser() {
+  clearInterval(rouletteTimer);
+  releasePlayers(els.modalBody);
+  els.confettiLayer.innerHTML = "";
+  if (els.modal.hidden) lastFocused = document.activeElement;
+  els.modalKicker.textContent = "הגרל לי המבורגר";
+  els.modalTitle.textContent = "איפה בא לכם לאכול?";
+  els.rerollBtn.hidden = true;
+  els.modal.hidden = false;
+  document.body.style.overflow = "hidden";
+  pauseOthers(null);
+
+  const options = [
+    { id: "any", label: "🎲 הפתיעו אותי", hint: "מכל העולם" },
+    { id: "israel", label: "🇮🇱 בכל הארץ", hint: "רק בישראל" },
+    ...REGIONS.filter((r) => r.id !== "all" && r.id !== "general").map((r) => ({ id: r.id, label: r.label })),
+    { id: "abroad", label: "✈️ בחו״ל", hint: "כולל טיסה 😉" }
+  ]
+    .map((o) => ({ ...o, count: randomPool(o.id).length }))
+    .filter((o) => o.count > 0);
+
+  els.modalBody.innerHTML = `
+    <div class="random-chooser" role="group" aria-label="בחירת אזור להגרלה">
+      ${options
+        .map(
+          (o) => `<button type="button" class="random-option${o.id === randomRegion ? " is-last" : ""}" data-region="${o.id}">
+            <strong>${o.label}</strong><small>${o.hint ? `${o.hint} · ` : ""}${o.count} מקומות</small>
+          </button>`
+        )
+        .join("")}
+    </div>`;
+  els.modalBody.querySelectorAll(".random-option").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      randomRegion = btn.dataset.region;
+      pickRandomRestaurant();
+    })
+  );
+  (els.modalBody.querySelector(".random-option.is-last") || els.modalBody.querySelector(".random-option"))?.focus();
+}
+
+function randomPool(region) {
+  if (region === "any") return RANDOM_POOL;
+  if (region === "israel") return RANDOM_POOL.filter((r) => !ABROAD.has(r.regionId));
+  if (region === "abroad") return RANDOM_POOL.filter((r) => ABROAD.has(r.regionId));
+  return RANDOM_POOL.filter((r) => r.regionId === region);
+}
+
+/** A Google Flights search from Tel Aviv to the place's city (for random picks abroad). */
+function flightsLink(item) {
+  const where = item.city || item.regionLabel;
+  return `https://www.google.com/travel/flights?hl=he&q=${encodeURIComponent(`טיסות מתל אביב ל${where}`)}`;
+}
+
+/** Step 2: spin and land on a random burger place from the chosen region. */
 function pickRandomRestaurant() {
-  const filtered = getFilteredRestaurants();
-  const pool = filtered.length > 0 ? filtered : RESTAURANTS;
+  const pool = randomPool(randomRegion);
+  if (!pool.length) {
+    openRandomChooser();
+    return;
+  }
   const chosen = pool[Math.floor(Math.random() * pool.length)];
+  const regionName =
+    { any: "מכל העולם", israel: "בישראל", abroad: "בחו״ל" }[randomRegion] ||
+    REGIONS.find((r) => r.id === randomRegion)?.label ||
+    "";
 
   clearInterval(rouletteTimer);
   releasePlayers(els.modalBody);
   els.confettiLayer.innerHTML = "";
   if (els.modal.hidden) lastFocused = document.activeElement;
-  els.modalKicker.textContent = "הבחירה האקראית שלך";
+  els.modalKicker.textContent = `הבחירה האקראית שלך · ${regionName}`;
   els.modalTitle.textContent = "היום אוכלים ב...";
   els.rerollBtn.hidden = false;
   els.modal.hidden = false;
@@ -1051,14 +1118,21 @@ function pickRandomRestaurant() {
     if (ticks >= 7) {
       clearInterval(rouletteTimer);
       els.modalBody.innerHTML = "";
-      if (filtered.length === 0) {
-        const note = document.createElement("p");
-        note.className = "modal-note";
-        note.textContent = "הסינון הנוכחי ריק — הוגרלה מסעדה מכלל המאגר:";
-        els.modalBody.appendChild(note);
-      }
       const card = createCardElement(chosen, 0);
       els.modalBody.appendChild(card);
+      const extras = document.createElement("div");
+      extras.className = "random-extras";
+      extras.innerHTML = `
+        ${
+          ABROAD.has(chosen.regionId)
+            ? `<a class="btn-flights" href="${escapeHtml(flightsLink(chosen))}" target="_blank" rel="noopener noreferrer">
+                ✈️ <span>חפשו טיסה ל${escapeHtml(chosen.city || chosen.regionLabel)} ב-Google Flights</span>
+              </a>`
+            : ""
+        }
+        <button type="button" class="random-change">📍 להחליף אזור</button>`;
+      extras.querySelector(".random-change").addEventListener("click", openRandomChooser);
+      els.modalBody.appendChild(extras);
       card.querySelector(".card-media")?.__player?.play();
       launchConfetti();
     }
@@ -1208,7 +1282,7 @@ function initEvents() {
     copyText(siteUrl, "הקישור לאתר הועתק!");
   });
 
-  els.randomBtn.addEventListener("click", pickRandomRestaurant);
+  els.randomBtn.addEventListener("click", openRandomChooser);
   els.rerollBtn.addEventListener("click", pickRandomRestaurant);
   els.modalCloseBtn.addEventListener("click", closeModal);
   els.modal.addEventListener("click", (event) => {

@@ -109,7 +109,9 @@ export const KNOWLEDGE = [
         <li>🏆 <strong>סדרת 30 הימים</strong> לפי הסדר</li>
         <li>🗺️ <strong>סינון</strong> לפי אזור, עיר וסגנון (סמאש, כשר, דיינר…)</li>
         <li>⇅ <strong>מיון</strong>: חדשים, מההתחלה, הכי נצפים, א-ת</li>
-        <li>♥ <strong>מועדפים</strong>, 🎲 <strong>הגרלה</strong> ו-🔗 <strong>קישורי שיתוף</strong> לכל מקום ולכל חיפוש</li>
+        <li>🎲 <strong>הגרלה</strong> לפי אזור או מכל העולם, עם קישור לטיסה כשיוצא חו״ל ✈️</li>
+        <li>🧱 <strong>בנו המבורגר</strong> ומצאו סרטונים עם אותן תוספות</li>
+        <li>♥ <strong>מועדפים</strong> ו-🔗 <strong>קישורי שיתוף</strong> לכל מקום ולכל חיפוש</li>
       </ul>
       <p><a class="chat-link" href="#about">לעמוד האודות המלא ←</a></p>`
   },

@@ -208,7 +208,10 @@ await pool([...allCodes], jobs, async (code) => {
     regionId,
     regionLabel: REGION_LABELS[regionId],
     subCategory: curated?.subCategory,
-    reelUrl: curated?.reelUrl?.split("?")[0] || `https://www.instagram.com/reel/${code}/`,
+    // Older feed videos / carousels live under /p/ (they never appear in the Reels tab).
+    reelUrl:
+      curated?.reelUrl?.split("?")[0] ||
+      (info?.webpage_url?.includes("/p/") ? `https://www.instagram.com/p/${code}/` : `https://www.instagram.com/reel/${code}/`),
     categories: [...categories],
     reel: {
       uploadDate: info?.upload_date

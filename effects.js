@@ -92,7 +92,78 @@ function initIngredientConfetti() {
   }).observe(layer, { childList: true });
 }
 
+
+/* Ketchup & mustard splash on the main call-to-action buttons. */
+function initSplash() {
+  if (reducedMotion) return;
+  const SELECTOR = ".btn-reel, .btn-random, .btn-follow, .bb-find, .chat-send, .teaser-end-cta, .btn-flights, .random-option, .btn-ask-bot";
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      const btn = e.target.closest(SELECTOR);
+      if (!btn) return;
+      const burst = document.createElement("div");
+      burst.className = "splash";
+      burst.style.left = `${e.clientX}px`;
+      burst.style.top = `${e.clientY}px`;
+      for (let i = 0; i < 9; i += 1) {
+        const drop = document.createElement("span");
+        const angle = (i / 9) * Math.PI * 2 + Math.random() * 0.5;
+        const dist = 22 + Math.random() * 26;
+        drop.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+        drop.style.setProperty("--dy", `${Math.sin(angle) * dist}px`);
+        drop.style.background = i % 2 ? "#dc2626" : "#facc15";
+        burst.appendChild(drop);
+      }
+      document.body.appendChild(burst);
+      setTimeout(() => burst.remove(), 650);
+    },
+    { passive: true }
+  );
+}
+
+/* Easter egg: type "burger" / "המבורגר" anywhere (or click the logo 5 times) → it rains burgers. */
+function initBurgerRain() {
+  const rain = () => {
+    if (reducedMotion || document.querySelector(".burger-rain")) return;
+    const layer = document.createElement("div");
+    layer.className = "burger-rain";
+    layer.setAttribute("aria-hidden", "true");
+    const items = ["🍔", "🍔", "🍔", "🍟", "🧀", "🥓", "🍔"];
+    for (let i = 0; i < 42; i += 1) {
+      const b = document.createElement("span");
+      b.textContent = items[i % items.length];
+      b.style.left = `${Math.random() * 100}%`;
+      b.style.fontSize = `${18 + Math.random() * 26}px`;
+      b.style.animationDelay = `${Math.random() * 1.6}s`;
+      b.style.animationDuration = `${2.2 + Math.random() * 1.6}s`;
+      layer.appendChild(b);
+    }
+    document.body.appendChild(layer);
+    setTimeout(() => layer.remove(), 4600);
+  };
+  let typed = "";
+  document.addEventListener("keydown", (e) => {
+    if (e.target.closest("input, textarea, [contenteditable]") || e.key.length !== 1) return;
+    typed = (typed + e.key.toLowerCase()).slice(-8);
+    if (typed.endsWith("burger") || typed.endsWith("המבורגר")) rain();
+  });
+  let clicks = 0;
+  let timer = null;
+  document.querySelector(".brand-badge-wrap")?.addEventListener("click", () => {
+    clicks += 1;
+    clearTimeout(timer);
+    timer = setTimeout(() => (clicks = 0), 1500);
+    if (clicks >= 5) {
+      clicks = 0;
+      rain();
+    }
+  });
+}
+
 initScrollProgress();
 initFloaters();
 initFavBurst();
 initIngredientConfetti();
+initSplash();
+initBurgerRain();

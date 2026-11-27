@@ -463,6 +463,8 @@ function webReply(q, placeName, web) {
 }
 
 const MAX_OPINION_VIDEOS = 3;
+/** "Burger-meter": the video's overall impression as 1–5 burgers. */
+const BURGER_METER = { great: 5, good: 4, mixed: 3, bad: 2 };
 
 function summaryHtml(video) {
   const s = summarizeVideo(video, rawIndex[video.id]);
@@ -476,6 +478,7 @@ function summaryHtml(video) {
   return `
     <div class="chat-opinion">
       ${videoCard(video)}
+      <p class="chat-meter" aria-label="מד בורגרים: ${BURGER_METER[s.verdict.cls]} מתוך 5">${"🍔".repeat(BURGER_METER[s.verdict.cls])}<span>${"🍔".repeat(5 - BURGER_METER[s.verdict.cls])}</span></p>
       <p class="chat-verdict chat-verdict--${s.verdict.cls}">${s.verdict.icon} הרושם בסרטון: <strong>${s.verdict.label}</strong>${date ? ` <small>(${date})</small>` : ""}</p>
       ${s.bottom ? `<p class="chat-bottom-line"><strong>השורה התחתונה:</strong> ״${esc(s.bottom)}״</p>` : ""}
       ${facts.length ? `<ul class="chat-facts">${facts.join("")}</ul>` : ""}
