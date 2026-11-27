@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a class="skip-link" href="#restaurants-grid">דלגו לרשימת המקומות</a>
   <header class="hero">
     <canvas id="ember-canvas" class="ember-canvas" aria-hidden="true"></canvas>
     <div class="hero-glow" aria-hidden="true"></div>
@@ -73,6 +74,10 @@
             </span>
           </div>
           <p class="hero-subtitle">רשימת ההמבורגרים שעברו סקירה ואישור מאת BURGERS.IL</p>
+          <p class="hero-tagline">
+            <span class="hero-tagline-play" aria-hidden="true">▶</span>
+            כל כרטיס פותח את הפרק עם טיזר קצר — ואת ההמשך המלא רואים באינסטגרם.
+          </p>
         </div>
       </div>
 
@@ -81,6 +86,10 @@
           <div class="stat-chip">
             <span class="stat-label">סה״כ מאושרים</span>
             <strong id="total-count" class="stat-value">0</strong>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-label">טיזרים</span>
+            <strong id="episode-count" class="stat-value">0</strong>
           </div>
           <div class="stat-chip stat-chip--accent">
             <span class="stat-label">מוצגים כעת</span>
@@ -93,6 +102,10 @@
             <span class="btn-random-icon" aria-hidden="true">🎲</span>
             <span>הגרל לי המבורגר</span>
           </button>
+          <a class="btn-follow" data-ig-profile href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg>
+            <span dir="ltr">@burgers.il</span>
+          </a>
           <button type="button" id="share-site-btn" class="btn-share-site" title="שתף או העתק את קישור האתר">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M8.684 13.342C8.886 12.938 9 12.482 9 12C9 11.518 8.886 11.062 8.684 10.658M8.684 13.342L15.316 17.658M8.684 13.342C8.202 14.324 7.19 15 6 15C4.343 15 3 13.657 3 12C3 10.343 4.343 9 6 9C7.19 9 8.202 9.676 8.684 10.658M15.316 6.342L8.684 10.658M15.316 6.342C15.798 7.324 16.81 8 18 8C19.657 8 21 6.657 21 5C21 3.343 19.657 2 18 2C16.343 2 15 3.343 15 5C15 5.482 15.114 5.938 15.316 6.342ZM15.316 17.658C15.114 18.062 15 18.518 15 19C15 20.657 16.343 22 18 22C19.657 22 21 20.657 21 19C21 17.343 19.657 16 18 16C16.81 16 15.798 16.676 15.316 17.658Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -115,7 +128,7 @@
             type="search"
             id="search-input"
             class="search-input"
-            placeholder="חיפוש לפי שם מסעדה, עיר או סגנון (למשל: סמאש, חיפה, ויטרינה...)"
+            placeholder="חפשו מקום, עיר או סגנון — סמאש, חיפה, כשר…  ( / )"
             autocomplete="off"
             aria-label="חיפוש לפי שם מסעדה, עיר או סגנון"
           />
@@ -137,16 +150,21 @@
             <span id="favorites-count" class="tab-count">0</span>
           </button>
 
-          <button type="button" id="sort-toggle-btn" class="tool-chip" aria-pressed="false" title="מיון לפי א-ת">
-            <span aria-hidden="true">⇅</span>
-            <span id="sort-label">מיון: מקורי</span>
-          </button>
+          <label class="select-chip">
+            <span class="visually-hidden">סינון לפי עיר</span>
+            <select id="city-select" class="select-input"></select>
+          </label>
+
+          <label class="select-chip">
+            <span class="visually-hidden">מיון</span>
+            <select id="sort-select" class="select-input"></select>
+          </label>
         </div>
       </div>
 
       <nav class="region-tabs" id="region-tabs" aria-label="סינון לפי אזור"></nav>
 
-      <div class="category-chips-row" id="category-chips" aria-label="סינון לפי קטגוריה"></div>
+      <div class="category-chips-row" id="category-chips" role="group" aria-label="סינון לפי סגנון"></div>
     </div>
   </section>
 
@@ -154,13 +172,15 @@
     <div id="subfilter-bar" class="subfilter-bar" hidden>
       <span class="subfilter-label">סינון משני בארה״ב וקנדה:</span>
       <div class="subfilter-pills" id="subfilter-pills">
-        <button type="button" class="subfilter-pill is-active" data-sub="all">הכל</button>
-        <button type="button" class="subfilter-pill" data-sub="הרשתות הגדולות">הרשתות הגדולות</button>
-        <button type="button" class="subfilter-pill" data-sub="מסעדות המבורגר">מסעדות המבורגר</button>
+        <button type="button" class="subfilter-pill is-active" data-sub="all" aria-pressed="true">הכל</button>
+        <button type="button" class="subfilter-pill" data-sub="הרשתות הגדולות" aria-pressed="false">הרשתות הגדולות</button>
+        <button type="button" class="subfilter-pill" data-sub="מסעדות המבורגר" aria-pressed="false">מסעדות המבורגר</button>
       </div>
     </div>
 
-    <div id="restaurants-grid" class="restaurants-grid" aria-live="polite"></div>
+    <div id="results-summary" class="results-summary" role="status" aria-live="polite"></div>
+
+    <div id="restaurants-grid" class="restaurants-grid"></div>
   </main>
 
   <footer class="site-footer">
@@ -168,7 +188,10 @@
       <p>
         <strong dir="ltr">BURGERS.IL</strong> — מדריך ההמבורגרים המאושרים בישראל ובעולם 🍔
       </p>
-      <p class="footer-note">כל הסקירות מקושרות ישירות לרילס הרשמיים באינסטגרם.</p>
+      <p class="footer-note">
+        באתר מוצגים רק פתיחי הסרטונים. הסקירות המלאות נמצאות ברילס הרשמיים של
+        <a data-ig-profile href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer" dir="ltr">@burgers.il</a>.
+      </p>
     </div>
   </footer>
 

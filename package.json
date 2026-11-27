@@ -1,0 +1,15 @@
+{
+  "name": "burgers-il",
+  "private": true,
+  "type": "module",
+  "description": "BURGERS.IL — static burger directory with Instagram reel teasers",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "fetch-reels": "bash scripts/fetch-reels.sh",
+    "teasers": "node scripts/build-teasers.mjs",
+    "serve": "python -m http.server 5180"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

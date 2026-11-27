@@ -34,4 +34,26 @@
 | `international` | `חו״ל` |
 | `usa-canada` | `ארה״ב וקנדה` |
 
+## 🎬 טיזרים מאינסטגרם (@burgers.il)
+
+כל כרטיס מציג **רק את הפתיח** של הריל (5 שניות ראשונות) עם הכפתור "לשאר הסרטון באינסטגרם", והסקירה המלאה נשארת באינסטגרם.
+הקבצים ב-`media/teasers` חתוכים בפועל לשניות הפתיחה, כך שהסרטון המלא לא נשמר באתר.
+
+הנתונים (תאריך העלאה, לייקים, משפט פתיחה מהכיתוב, @תיוגים, תגיות כמו סמאש או כשר, מספר פרק/"יום X מתוך Y") נגזרים אוטומטית מהפוסטים עצמם, אחרי שמוסיפים מסעדה עם `reelUrl`:
+
+```bash
+# 1. מורידים את הרילס ואת המטא-דאטה לתיקייה מחוץ לריפו (נדרשים yt-dlp ו-ffmpeg)
+node -e "import('./data/restaurants.js').then(m=>console.log(m.RESTAURANTS.map(r=>r.id+'	'+r.reelUrl.split('?')[0]).join('
+')))" > /tmp/reels.tsv
+(cd /tmp/ig && bash /path/to/burgers-il/scripts/fetch-reels.sh /tmp/reels.tsv)
+
+# 2. חותכים לטיזרים ומייצרים את data/reels.js
+npm run teasers -- /tmp/ig
+
+# 3. בודקים שהכול תקין (תחביר, נתונים, קבצים חסרים, אורך הטיזרים)
+npm run check
+```
+
+הרצה מקומית: `npm run serve` ואז http://localhost:5180
+
 לאחר העריכה, שמרו את הקובץ, בצעו `git commit` ו-`git push` ל-`main` — האתר יתעדכן אוטומטית ב-GitHub Pages.

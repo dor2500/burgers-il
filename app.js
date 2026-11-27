@@ -1,58 +1,88 @@
-import { BURGER_IMAGES, REGIONS, RESTAURANTS } from "./data/restaurants.js";
+import { BURGER_IMAGES, REGIONS, RESTAURANTS as BASE_RESTAURANTS } from "./data/restaurants.js";
+import { EPISODE_TOTAL, REELS, TEASER_SECONDS } from "./data/reels.js";
 
 const FAVORITES_KEY = "burgers_il_favorites_v1";
+const INSTAGRAM_PROFILE = "https://www.instagram.com/burgers.il/";
 
+/** Display metadata for every filterable category (curated + caption-derived). */
 const CATEGORY_META = {
   "סמאש בורגר": { icon: "🔥", cls: "cat-tag--smash" },
   "בורגר קלאסי": { icon: "🍔", cls: "" },
+  "בורגר קצבים": { icon: "🥩", cls: "cat-tag--butcher" },
+  "כשר": { icon: "✡️", cls: "cat-tag--kosher" },
+  "טבעוני / צמחוני": { icon: "🌱", cls: "cat-tag--veg" },
   "רשת": { icon: "🏪", cls: "cat-tag--chain" },
   "קריספי צ׳יקן": { icon: "🍗", cls: "cat-tag--chicken" },
   "פודטראק": { icon: "🚚", cls: "cat-tag--truck" },
-  "דיינר": { icon: "🇺🇸", cls: "cat-tag--diner" },
+  "דיינר": { icon: "🥤", cls: "cat-tag--diner" },
   "מדריך עיר": { icon: "🗺️", cls: "" },
   "חו״ל": { icon: "✈️", cls: "" }
 };
 
+/** Caption-derived tags (see scripts/build-teasers.mjs) → site categories. */
+const TAG_TO_CATEGORY = {
+  smash: "סמאש בורגר",
+  kosher: "כשר",
+  vegan: "טבעוני / צמחוני",
+  vegetarian: "טבעוני / צמחוני",
+  butcher: "בורגר קצבים"
+};
+
+const SORTS = {
+  default: { label: "מקורי" },
+  newest: { label: "החדשים ביותר" },
+  likes: { label: "הכי אהובים" },
+  alpha: { label: "א-ת" }
+};
+
+/** Restaurants merged with their Instagram reel metadata. */
+const RESTAURANTS = BASE_RESTAURANTS.map((item, index) => {
+  const reel = REELS[item.id] || null;
+  const categories = new Set(item.categories || []);
+  (reel?.tags || []).forEach((tag) => {
+    if (TAG_TO_CATEGORY[tag]) categories.add(TAG_TO_CATEGORY[tag]);
+  });
+  return { ...item, index, reel, categories: [...categories] };
+});
+
+const NEWEST_DATE = RESTAURANTS.reduce(
+  (max, r) => (r.reel?.uploadDate && r.reel.uploadDate > max ? r.reel.uploadDate : max),
+  ""
+);
+
 const FALLBACK_BURGER_SVG =
   "data:image/svg+xml;charset=UTF-8," +
   encodeURIComponent(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
-      <rect width="640" height="400" fill="#181411"/>
-      <circle cx="320" cy="200" r="140" fill="#F59E0B" fill-opacity="0.08"/>
-      <path d="M210 175C210 125 259 92 320 92C381 92 430 125 430 175H210Z" fill="#F59E0B"/>
-      <circle cx="270" cy="135" r="5" fill="#FEF3C7"/>
-      <circle cx="320" cy="122" r="5" fill="#FEF3C7"/>
-      <circle cx="370" cy="136" r="5" fill="#FEF3C7"/>
-      <circle cx="295" cy="152" r="4.5" fill="#FEF3C7"/>
-      <circle cx="345" cy="152" r="4.5" fill="#FEF3C7"/>
-      <path d="M202 195C218 182 236 206 252 195C268 182 286 206 302 195C318 182 336 206 352 195C368 182 386 206 402 195C418 182 430 198 438 195" stroke="#22C55E" stroke-width="14" stroke-linecap="round"/>
-      <rect x="202" y="210" width="236" height="36" rx="18" fill="#78350F" stroke="#EA580C" stroke-width="4"/>
-      <path d="M250 210L285 242L320 210" fill="#FBBF24"/>
-      <path d="M335 210L370 240L400 210" fill="#FBBF24"/>
-      <path d="M216 254H424" stroke="#DC2626" stroke-width="10" stroke-linecap="round"/>
-      <path d="M216 268H424V286C424 301.464 411.464 314 396 314H244C228.536 314 216 301.464 216 286V268Z" fill="#D97706"/>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" fill="none">
+      <rect width="400" height="500" fill="#181411"/>
+      <circle cx="200" cy="230" r="140" fill="#F59E0B" fill-opacity="0.08"/>
+      <path d="M90 205C90 155 139 122 200 122C261 122 310 155 310 205H90Z" fill="#F59E0B"/>
+      <path d="M82 225C98 212 116 236 132 225C148 212 166 236 182 225C198 212 216 236 232 225C248 212 266 236 282 225C298 212 310 228 318 225" stroke="#22C55E" stroke-width="14" stroke-linecap="round"/>
+      <rect x="82" y="240" width="236" height="36" rx="18" fill="#78350F" stroke="#EA580C" stroke-width="4"/>
+      <path d="M96 298H304V316C304 331 291 344 276 344H124C109 344 96 331 96 316V298Z" fill="#D97706"/>
     </svg>
   `);
 
-const INSTAGRAM_ICON = `
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="currentColor" stroke-width="2" />
-    <circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="2" />
-    <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" />
-  </svg>
-`;
+const ICONS = {
+  instagram: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg>`,
+  copy: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M5 15H4.5C3.12 15 2 13.88 2 12.5V4.5C2 3.12 3.12 2 4.5 2H12.5C13.88 2 15 3.12 15 4.5V5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+  play: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor"/></svg>`,
+  pause: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>`,
+  replay: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  muted: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+  sound: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
+};
 
-const COPY_ICON = `
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <rect x="9" y="9" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="2" />
-    <path d="M5 15H4.5C3.11929 15 2 13.8807 2 12.5V4.5C2 3.11929 3.11929 2 4.5 2H12.5C13.8807 2 15 3.11929 15 4.5V5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-  </svg>
-`;
+const canHover = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ------------------------------------------------------------------ */
+/* State                                                               */
+/* ------------------------------------------------------------------ */
 
 function loadFavorites() {
   try {
-    const raw = localStorage.getItem(FAVORITES_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
+    const parsed = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
     return new Set(Array.isArray(parsed) ? parsed : []);
   } catch {
     return new Set();
@@ -70,26 +100,30 @@ function saveFavorites(favSet) {
 const state = {
   region: "all",
   category: "all",
+  city: "all",
   subCategory: "all",
   query: "",
   onlyFavorites: false,
-  sortAlpha: false,
+  sort: "default",
+  soundOn: false,
   favorites: loadFavorites()
 };
 
 const els = {
   totalCount: document.getElementById("total-count"),
   filteredCount: document.getElementById("filtered-count"),
+  episodeCount: document.getElementById("episode-count"),
   favoritesCount: document.getElementById("favorites-count"),
   favoritesFilterBtn: document.getElementById("favorites-filter-btn"),
-  sortToggleBtn: document.getElementById("sort-toggle-btn"),
-  sortLabel: document.getElementById("sort-label"),
+  sortSelect: document.getElementById("sort-select"),
+  citySelect: document.getElementById("city-select"),
   searchInput: document.getElementById("search-input"),
   clearSearchBtn: document.getElementById("clear-search-btn"),
   regionTabs: document.getElementById("region-tabs"),
   categoryChips: document.getElementById("category-chips"),
   subfilterBar: document.getElementById("subfilter-bar"),
   subfilterPills: document.getElementById("subfilter-pills"),
+  resultsSummary: document.getElementById("results-summary"),
   grid: document.getElementById("restaurants-grid"),
   randomBtn: document.getElementById("random-picker-btn"),
   shareSiteBtn: document.getElementById("share-site-btn"),
@@ -103,8 +137,22 @@ const els = {
   emberCanvas: document.getElementById("ember-canvas")
 };
 
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
+/* ------------------------------------------------------------------ */
+
 let toastTimer = null;
 let rouletteTimer = null;
+let lastFocused = null;
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 function showToast(message) {
   els.toast.textContent = message;
@@ -124,53 +172,94 @@ async function copyText(text, successMsg) {
   }
 }
 
-function getRegionCount(regionId) {
-  if (regionId === "all") return RESTAURANTS.length;
-  return RESTAURANTS.filter((item) => item.regionId === regionId).length;
+/** Canonical reel URL without tracking params. */
+function reelHref(item) {
+  return item.reelUrl.split("?")[0];
+}
+
+const compactNumber = new Intl.NumberFormat("he-IL", { notation: "compact", maximumFractionDigits: 1 });
+const dateFormat = new Intl.DateTimeFormat("he-IL", { month: "short", year: "numeric" });
+
+function formatDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  return dateFormat.format(new Date(y, m - 1, d));
+}
+
+function formatClock(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function isNew(item) {
+  if (!item.reel?.uploadDate || !NEWEST_DATE) return false;
+  const diff = (Date.parse(NEWEST_DATE) - Date.parse(item.reel.uploadDate)) / 86400000;
+  return diff <= 45;
+}
+
+/** "יום 1 מתוך 30" when the caption names a challenge day, otherwise the chronological episode. */
+function episodeBadge(item) {
+  const series = item.reel?.series;
+  if (series?.kind === "day") {
+    return `<span class="ep-badge ep-badge--series">יום <b>${series.n}</b> מתוך ${series.of}</span>`;
+  }
+  if (series?.kind === "part") {
+    return `<span class="ep-badge ep-badge--series">חלק <b>${series.n}</b></span>`;
+  }
+  if (item.reel?.episode) {
+    return `<span class="ep-badge" dir="ltr" title="פרק ${item.reel.episode} מתוך ${EPISODE_TOTAL} בערוץ, לפי תאריך העלאה"><span class="ep-badge-kicker">EP</span><b>${item.reel.episode}</b><span class="ep-badge-of">/${EPISODE_TOTAL}</span></span>`;
+  }
+  return "";
+}
+
+/* ------------------------------------------------------------------ */
+/* Filtering                                                           */
+/* ------------------------------------------------------------------ */
+
+function matchesFilters(item, { ignoreCategory = false, ignoreCity = false, ignoreRegion = false } = {}) {
+  if (state.onlyFavorites && !state.favorites.has(item.id)) return false;
+  if (!ignoreRegion && state.region !== "all" && item.regionId !== state.region) return false;
+  if (!ignoreCategory && state.category !== "all" && !item.categories.includes(state.category)) return false;
+  if (!ignoreCity && state.city !== "all" && item.city !== state.city) return false;
+  if (
+    !ignoreRegion &&
+    state.region === "usa-canada" &&
+    state.subCategory !== "all" &&
+    item.subCategory !== state.subCategory
+  ) {
+    return false;
+  }
+
+  const q = state.query.trim().toLowerCase();
+  if (q) {
+    const haystack = [
+      item.name,
+      item.city,
+      item.regionLabel,
+      item.subCategory || "",
+      item.categories.join(" "),
+      item.reel?.hook || "",
+      (item.reel?.handles || []).join(" ")
+    ]
+      .join(" ")
+      .toLowerCase();
+    return q.split(/\s+/).every((word) => haystack.includes(word));
+  }
+  return true;
 }
 
 function getFilteredRestaurants() {
-  const normalizedQuery = state.query.trim().toLowerCase();
-
-  const filtered = RESTAURANTS.filter((item) => {
-    if (state.onlyFavorites && !state.favorites.has(item.id)) {
-      return false;
-    }
-
-    if (state.region !== "all" && item.regionId !== state.region) {
-      return false;
-    }
-
-    if (state.category !== "all" && !(item.categories || []).includes(state.category)) {
-      return false;
-    }
-
-    if (
-      state.region === "usa-canada" &&
-      state.subCategory !== "all" &&
-      item.subCategory !== state.subCategory
-    ) {
-      return false;
-    }
-
-    if (normalizedQuery) {
-      const cats = (item.categories || []).join(" ");
-      const haystack = `${item.name} ${item.city} ${item.regionLabel} ${item.subCategory || ""} ${cats}`.toLowerCase();
-      return haystack.includes(normalizedQuery);
-    }
-
-    return true;
-  });
-
-  if (state.sortAlpha) {
-    return [...filtered].sort((a, b) => a.name.localeCompare(b.name, "he"));
+  const filtered = RESTAURANTS.filter((item) => matchesFilters(item));
+  switch (state.sort) {
+    case "alpha":
+      return [...filtered].sort((a, b) => a.name.localeCompare(b.name, "he"));
+    case "newest":
+      return [...filtered].sort((a, b) => (b.reel?.uploadDate || "").localeCompare(a.reel?.uploadDate || ""));
+    case "likes":
+      return [...filtered].sort((a, b) => (b.reel?.likes || 0) - (a.reel?.likes || 0));
+    default:
+      return filtered;
   }
-
-  return filtered;
-}
-
-function getImageForIndex(index) {
-  return BURGER_IMAGES[index % BURGER_IMAGES.length];
 }
 
 function toggleFavorite(id) {
@@ -185,6 +274,170 @@ function toggleFavorite(id) {
   render();
 }
 
+/* ------------------------------------------------------------------ */
+/* Teaser video player                                                 */
+/* ------------------------------------------------------------------ */
+
+const players = new Set();
+
+/** Attach the real source only when the card nears the viewport. */
+const lazyVideoObserver =
+  "IntersectionObserver" in window
+    ? new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const video = entry.target;
+            if (!video.src && video.dataset.src) {
+              video.src = video.dataset.src;
+            }
+            lazyVideoObserver.unobserve(video);
+          });
+        },
+        { rootMargin: "300px 0px" }
+      )
+    : null;
+
+/** On touch devices the most-visible teaser auto-plays (muted), one at a time. */
+const autoplayObserver =
+  !canHover && !reducedMotion && "IntersectionObserver" in window
+    ? new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            const player = entry.target.__player;
+            if (!player) return;
+            if (entry.intersectionRatio >= 0.7) player.play({ auto: true });
+            else player.pause();
+          });
+        },
+        { threshold: [0, 0.7] }
+      )
+    : null;
+
+function pauseOthers(except) {
+  players.forEach((p) => {
+    if (p !== except) p.pause();
+  });
+}
+
+function createTeaserPlayer(media, item) {
+  const video = media.querySelector(".card-video");
+  const playBtn = media.querySelector(".teaser-play");
+  const muteBtn = media.querySelector(".teaser-mute");
+  const progress = media.querySelector(".teaser-progress-fill");
+  const endCard = media.querySelector(".teaser-end");
+  const replayBtn = media.querySelector(".teaser-replay");
+  let raf = 0;
+
+  const player = {
+    media,
+    play({ auto = false } = {}) {
+      if (!video.src && video.dataset.src) video.src = video.dataset.src;
+      if (auto && media.classList.contains("is-ended")) return;
+      pauseOthers(player);
+      media.classList.remove("is-ended");
+      endCard.hidden = true;
+      video.muted = !state.soundOn;
+      const attempt = video.play();
+      if (attempt?.catch) {
+        attempt.catch(() => {
+          // Autoplay with sound blocked → retry muted.
+          video.muted = true;
+          syncMute();
+          video.play().catch(() => {});
+        });
+      }
+    },
+    pause() {
+      if (!video.paused) video.pause();
+    },
+    syncMute
+  };
+
+  function syncMute() {
+    const muted = video.muted;
+    muteBtn.innerHTML = muted ? ICONS.muted : ICONS.sound;
+    muteBtn.setAttribute("aria-label", muted ? "הפעל סאונד" : "השתק");
+    muteBtn.setAttribute("aria-pressed", String(!muted));
+  }
+
+  function tick() {
+    const d = video.duration || TEASER_SECONDS;
+    progress.style.transform = `scaleX(${Math.min(1, video.currentTime / d)})`;
+    if (!video.paused) raf = requestAnimationFrame(tick);
+  }
+
+  video.addEventListener("play", () => {
+    media.classList.add("is-playing");
+    playBtn.innerHTML = ICONS.pause;
+    playBtn.setAttribute("aria-label", `השהה את הטיזר של ${item.name}`);
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(tick);
+  });
+
+  video.addEventListener("pause", () => {
+    media.classList.remove("is-playing");
+    playBtn.innerHTML = ICONS.play;
+    playBtn.setAttribute("aria-label", `נגן את הטיזר של ${item.name}`);
+    cancelAnimationFrame(raf);
+  });
+
+  video.addEventListener("ended", () => {
+    media.classList.add("is-ended");
+    progress.style.transform = "scaleX(1)";
+    endCard.hidden = false;
+  });
+
+  playBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (video.paused) player.play();
+    else player.pause();
+  });
+
+  replayBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    video.currentTime = 0;
+    player.play();
+  });
+
+  muteBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    state.soundOn = video.muted;
+    players.forEach((p) => {
+      const v = p.media.querySelector(".card-video");
+      v.muted = !state.soundOn;
+      p.syncMute();
+    });
+    if (video.paused) player.play();
+  });
+
+  if (canHover && !reducedMotion) {
+    media.addEventListener("mouseenter", () => player.play({ auto: true }));
+    media.addEventListener("mouseleave", () => player.pause());
+  }
+
+  syncMute();
+  media.__player = player;
+  players.add(player);
+  lazyVideoObserver?.observe(video);
+  autoplayObserver?.observe(media);
+  return player;
+}
+
+function releasePlayers(root) {
+  root.querySelectorAll(".card-media").forEach((media) => {
+    const player = media.__player;
+    if (!player) return;
+    player.pause();
+    autoplayObserver?.unobserve(media);
+    players.delete(player);
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Cards                                                               */
+/* ------------------------------------------------------------------ */
+
 function renderCategoryBadges(categories = []) {
   return categories
     .map((cat) => {
@@ -194,163 +447,248 @@ function renderCategoryBadges(categories = []) {
     .join("");
 }
 
-function createCardElement(restaurant, imageIndex, staggerIndex = 0) {
+function createCardElement(item, staggerIndex = 0) {
   const card = document.createElement("article");
   card.className = "restaurant-card";
   card.style.setProperty("--stagger", String(Math.min(staggerIndex, 12)));
-  const isFav = state.favorites.has(restaurant.id);
+  card.setAttribute("aria-labelledby", `title-${item.id}`);
+  const isFav = state.favorites.has(item.id);
+  const reel = item.reel;
+  const href = reelHref(item);
+  const poster = reel?.poster || BURGER_IMAGES[item.index % BURGER_IMAGES.length];
+  const remaining = reel?.fullDuration ? Math.max(0, reel.fullDuration - TEASER_SECONDS) : null;
+  const handle = reel?.handles?.[0];
 
-  const subBadgeHtml = restaurant.subCategory
+  const subBadgeHtml = item.subCategory
     ? `<span class="badge-sub ${
-        restaurant.subCategory === "הרשתות הגדולות" ? "badge-sub--chain" : "badge-sub--indie"
-      }">${escapeHtml(restaurant.subCategory)}</span>`
+        item.subCategory === "הרשתות הגדולות" ? "badge-sub--chain" : "badge-sub--indie"
+      }">${escapeHtml(item.subCategory)}</span>`
     : "";
 
+  const mediaInner = reel?.teaser
+    ? `
+      <video
+        class="card-video"
+        data-src="${escapeHtml(reel.teaser)}"
+        poster="${escapeHtml(poster)}"
+        preload="metadata"
+        muted
+        playsinline
+        disablepictureinpicture
+        aria-label="טיזר פתיחה של ${TEASER_SECONDS} שניות — ${escapeHtml(item.name)}"
+      ></video>
+      <button type="button" class="teaser-play" aria-label="נגן את הטיזר של ${escapeHtml(item.name)}">${ICONS.play}</button>
+      <button type="button" class="teaser-mute" aria-pressed="false">${ICONS.muted}</button>
+      <div class="teaser-progress" aria-hidden="true"><span class="teaser-progress-fill"></span></div>
+      <div class="teaser-end" hidden>
+        <p class="teaser-end-kicker">זה היה רק הפתיח 👀</p>
+        <a class="teaser-end-cta" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">
+          ${ICONS.instagram}<span>לשאר הסרטון באינסטגרם ←</span>
+        </a>
+        <button type="button" class="teaser-replay">${ICONS.replay}<span>שוב מההתחלה</span></button>
+      </div>`
+    : `<img class="card-img" src="${escapeHtml(poster)}" alt="" loading="lazy" decoding="async" />`;
+
   card.innerHTML = `
-    <div class="card-media">
-      <img
-        class="card-img"
-        src="${getImageForIndex(imageIndex)}"
-        alt="${escapeHtml(restaurant.name)} — ${escapeHtml(restaurant.city)}"
-        loading="lazy"
-      />
+    <div class="card-media${reel?.teaser ? " has-teaser" : ""}">
+      ${mediaInner}
       <div class="card-media-overlay" aria-hidden="true"></div>
       <div class="card-badges">
-        <div class="card-badges-right">
-          <span class="badge-region">${escapeHtml(restaurant.regionLabel)}</span>
+        <div class="card-badges-start">
+          ${episodeBadge(item)}
+          ${isNew(item) ? `<span class="badge-new">חדש</span>` : ""}
           ${subBadgeHtml}
         </div>
         <button
           type="button"
           class="btn-fav${isFav ? " is-saved" : ""}"
-          aria-label="${isFav ? "הסר מהמועדפים" : "שמור למועדפים"}"
+          aria-label="${isFav ? "הסר מהמועדפים" : "שמור למועדפים"}: ${escapeHtml(item.name)}"
           aria-pressed="${isFav}"
-          title="${isFav ? "הסר מהמועדפים" : "שמור למועדפים"}"
-        >
-          ♥
-        </button>
+        >♥</button>
+      </div>
+      <div class="card-headline">
+        ${reel?.teaser ? `<span class="teaser-chip"><span class="rec-dot" aria-hidden="true"></span>טיזר ${TEASER_SECONDS} שנ׳</span>` : ""}
+        <h2 class="card-title" id="title-${item.id}">${escapeHtml(item.name)}</h2>
+        <div class="card-location">
+          <span aria-hidden="true">📍</span><span>${escapeHtml(item.city)}</span>
+          <span class="dot" aria-hidden="true">·</span><span>${escapeHtml(item.regionLabel)}</span>
+        </div>
       </div>
     </div>
     <div class="card-body">
-      <h2 class="card-title">${escapeHtml(restaurant.name)}</h2>
-      <div class="card-location">
-        <span aria-hidden="true">📍</span>
-        <span>${escapeHtml(restaurant.city)}</span>
+      ${reel?.hook ? `<p class="card-hook" dir="auto">“${escapeHtml(reel.hook)}”</p>` : ""}
+      <div class="card-meta">
+        ${reel?.likes != null ? `<span title="לייקים באינסטגרם"><span aria-hidden="true">❤️</span> ${compactNumber.format(reel.likes)}</span>` : ""}
+        ${reel?.uploadDate ? `<span><span aria-hidden="true">🗓️</span> ${formatDate(reel.uploadDate)}</span>` : ""}
+        ${handle ? `<a class="card-handle" dir="ltr" href="https://www.instagram.com/${encodeURIComponent(handle)}/" target="_blank" rel="noopener noreferrer">@${escapeHtml(handle)}</a>` : ""}
       </div>
-      <div class="card-categories">
-        ${renderCategoryBadges(restaurant.categories)}
-      </div>
+      <div class="card-categories">${renderCategoryBadges(item.categories)}</div>
       <div class="card-actions">
-        <a
-          class="btn-reel"
-          href="${escapeHtml(restaurant.reelUrl)}"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          ${INSTAGRAM_ICON}
-          <span>צפו בסקירה באינסטגרם</span>
+        <a class="btn-reel" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">
+          ${ICONS.instagram}
+          <span class="btn-reel-text">
+            <span>צפו בשאר הסרטון באינסטגרם</span>
+            ${remaining ? `<small>עוד ${formatClock(remaining)} דקות של סקירה ←</small>` : ""}
+          </span>
         </a>
-        <button
-          type="button"
-          class="btn-copy-link"
-          aria-label="העתק קישור לריל"
-          title="העתק קישור לריל"
-        >
-          ${COPY_ICON}
+        <button type="button" class="btn-copy-link" aria-label="העתק קישור לריל של ${escapeHtml(item.name)}" title="העתק קישור לריל">
+          ${ICONS.copy}
         </button>
       </div>
     </div>
   `;
 
-  // Pointer-tracking spotlight
-  card.addEventListener("pointermove", (e) => {
-    const rect = card.getBoundingClientRect();
-    card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
-    card.style.setProperty("--my", `${e.clientY - rect.top}px`);
-  });
+  if (canHover && !reducedMotion) {
+    card.addEventListener("pointermove", (e) => {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+      card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    });
+  }
 
   const img = card.querySelector(".card-img");
-  img.addEventListener("error", () => {
-    if (img.src !== FALLBACK_BURGER_SVG) {
-      img.src = FALLBACK_BURGER_SVG;
-    }
+  img?.addEventListener("error", () => {
+    if (img.src !== FALLBACK_BURGER_SVG) img.src = FALLBACK_BURGER_SVG;
   });
 
-  card.querySelector(".btn-fav").addEventListener("click", () => {
-    toggleFavorite(restaurant.id);
-  });
+  const media = card.querySelector(".card-media");
+  if (reel?.teaser) createTeaserPlayer(media, item);
 
-  card.querySelector(".btn-copy-link").addEventListener("click", () => {
-    copyText(restaurant.reelUrl, "קישור הסקירה הועתק!");
-  });
+  card.querySelector(".btn-fav").addEventListener("click", () => toggleFavorite(item.id));
+  card.querySelector(".btn-copy-link").addEventListener("click", () => copyText(href, "קישור הסקירה הועתק!"));
 
   return card;
 }
 
+/* ------------------------------------------------------------------ */
+/* Filter controls                                                     */
+/* ------------------------------------------------------------------ */
+
 function renderRegionTabs() {
   els.regionTabs.innerHTML = "";
-
   REGIONS.forEach((region) => {
+    const count = RESTAURANTS.filter(
+      (item) => (region.id === "all" || item.regionId === region.id) && matchesFilters(item, { ignoreRegion: true })
+    ).length;
+    if (region.id !== "all" && count === 0 && state.region !== region.id) return;
+
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `region-tab${state.region === region.id ? " is-active" : ""}`;
-    btn.dataset.region = region.id;
-
-    const count = getRegionCount(region.id);
-    btn.innerHTML = `
-      <span>${escapeHtml(region.label)}</span>
-      <span class="tab-count">${count}</span>
-    `;
-
+    btn.setAttribute("aria-pressed", String(state.region === region.id));
+    btn.innerHTML = `<span>${escapeHtml(region.label)}</span><span class="tab-count">${count}</span>`;
     btn.addEventListener("click", () => {
       state.region = region.id;
+      state.city = "all";
       if (region.id !== "usa-canada") {
         state.subCategory = "all";
         updateSubfilterPills();
       }
-      renderRegionTabs();
       render();
     });
-
     els.regionTabs.appendChild(btn);
   });
 }
 
 function renderCategoryChips() {
-  const allCategories = ["all", ...Object.keys(CATEGORY_META)];
   els.categoryChips.innerHTML = "";
+  const counts = {};
+  RESTAURANTS.filter((item) => matchesFilters(item, { ignoreCategory: true })).forEach((item) =>
+    item.categories.forEach((cat) => {
+      counts[cat] = (counts[cat] || 0) + 1;
+    })
+  );
 
-  allCategories.forEach((cat) => {
+  const cats = ["all", ...Object.keys(CATEGORY_META).filter((c) => counts[c] || state.category === c)];
+  cats.forEach((cat) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `cat-filter-chip${state.category === cat ? " is-active" : ""}`;
-    if (cat === "all") {
-      btn.innerHTML = `<span>✨ כל הסגנונות</span>`;
-    } else {
-      const meta = CATEGORY_META[cat];
-      btn.innerHTML = `<span aria-hidden="true">${meta.icon}</span><span>${escapeHtml(cat)}</span>`;
-    }
-
+    const active = state.category === cat;
+    btn.className = `cat-filter-chip${active ? " is-active" : ""}`;
+    btn.setAttribute("aria-pressed", String(active));
+    btn.innerHTML =
+      cat === "all"
+        ? `<span>✨ כל הסגנונות</span>`
+        : `<span aria-hidden="true">${CATEGORY_META[cat].icon}</span><span>${escapeHtml(cat)}</span><span class="chip-count">${counts[cat] || 0}</span>`;
     btn.addEventListener("click", () => {
-      state.category = cat;
-      renderCategoryChips();
+      state.category = active && cat !== "all" ? "all" : cat;
       render();
     });
-
     els.categoryChips.appendChild(btn);
   });
 }
 
+function renderCityOptions() {
+  const counts = new Map();
+  RESTAURANTS.filter((item) => matchesFilters(item, { ignoreCity: true })).forEach((item) =>
+    counts.set(item.city, (counts.get(item.city) || 0) + 1)
+  );
+  const cities = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "he"));
+  if (state.city !== "all" && !counts.has(state.city)) cities.unshift([state.city, 0]);
+
+  els.citySelect.innerHTML =
+    `<option value="all">📍 כל הערים (${cities.length})</option>` +
+    cities
+      .map(
+        ([city, n]) =>
+          `<option value="${escapeHtml(city)}"${state.city === city ? " selected" : ""}>${escapeHtml(city)} (${n})</option>`
+      )
+      .join("");
+  els.citySelect.value = state.city;
+}
+
 function updateSubfilterPills() {
-  const pills = els.subfilterPills.querySelectorAll(".subfilter-pill");
-  pills.forEach((pill) => {
-    pill.classList.toggle("is-active", pill.dataset.sub === state.subCategory);
+  els.subfilterPills.querySelectorAll(".subfilter-pill").forEach((pill) => {
+    const active = pill.dataset.sub === state.subCategory;
+    pill.classList.toggle("is-active", active);
+    pill.setAttribute("aria-pressed", String(active));
   });
 }
 
+function hasActiveFilters() {
+  return (
+    state.region !== "all" ||
+    state.category !== "all" ||
+    state.city !== "all" ||
+    state.subCategory !== "all" ||
+    state.onlyFavorites ||
+    state.query.trim() !== ""
+  );
+}
+
+function resetFilters() {
+  Object.assign(state, {
+    query: "",
+    region: "all",
+    category: "all",
+    city: "all",
+    subCategory: "all",
+    onlyFavorites: false
+  });
+  els.searchInput.value = "";
+  els.clearSearchBtn.hidden = true;
+  els.favoritesFilterBtn.classList.remove("is-active");
+  els.favoritesFilterBtn.setAttribute("aria-pressed", "false");
+  updateSubfilterPills();
+  render();
+}
+
+function renderSummary(count) {
+  const parts = [];
+  if (state.category !== "all") parts.push(state.category);
+  if (state.city !== "all") parts.push(state.city);
+  if (state.region !== "all") parts.push(REGIONS.find((r) => r.id === state.region)?.label || "");
+  if (state.query.trim()) parts.push(`״${state.query.trim()}״`);
+  if (state.onlyFavorites) parts.push("מועדפים");
+
+  els.resultsSummary.innerHTML = `
+    <span><strong>${count}</strong> מקומות${parts.length ? ` · ${parts.map(escapeHtml).join(" · ")}` : ""}</span>
+    ${hasActiveFilters() ? `<button type="button" class="btn-clear-filters">נקה סינון ✕</button>` : ""}
+  `;
+  els.resultsSummary.querySelector(".btn-clear-filters")?.addEventListener("click", resetFilters);
+}
+
 function renderEmptyState() {
-  const isEmptyRegion =
-    state.region === "jerusalem" && !state.query.trim() && !state.onlyFavorites && state.category === "all";
   const wrapper = document.createElement("div");
   wrapper.className = "empty-state";
 
@@ -358,57 +696,18 @@ function renderEmptyState() {
     wrapper.innerHTML = `
       <div class="empty-state-icon" aria-hidden="true">♥</div>
       <h2 class="empty-state-title">עדיין לא שמרתם מסעדות במועדפים</h2>
-      <p class="empty-state-text">
-        לחצו על כפתור הלב ♥ בכל כרטיס מסעדה כדי לבנות את רשימת ההמבורגרים האישית שלכם.
-      </p>
-      <button type="button" class="btn-reset" id="empty-show-all-btn">חזרה לכל המסעדות</button>
+      <p class="empty-state-text">לחצו על כפתור הלב ♥ בכל כרטיס כדי לבנות את רשימת ההמבורגרים האישית שלכם.</p>
+      <button type="button" class="btn-reset">חזרה לכל המסעדות</button>
     `;
-    wrapper.querySelector("#empty-show-all-btn").addEventListener("click", () => {
-      state.onlyFavorites = false;
-      els.favoritesFilterBtn.classList.remove("is-active");
-      els.favoritesFilterBtn.setAttribute("aria-pressed", "false");
-      render();
-    });
-  } else if (isEmptyRegion) {
-    wrapper.innerHTML = `
-      <div class="empty-state-icon" aria-hidden="true">🍔</div>
-      <h2 class="empty-state-title">בקרוב יעלו המלצות לאזור זה 🍔</h2>
-      <p class="empty-state-text">
-        אנחנו עדיין טועמים, בוחנים ומדרגים המבורגרים בירושלים והסביבה. בקרוב יתווספו לכאן המקומות המאושרים!
-      </p>
-      <button type="button" class="btn-reset" id="empty-show-all-btn">הצג את כל האזורים</button>
-    `;
-    wrapper.querySelector("#empty-show-all-btn").addEventListener("click", () => {
-      state.region = "all";
-      renderRegionTabs();
-      render();
-    });
   } else {
     wrapper.innerHTML = `
       <div class="empty-state-icon" aria-hidden="true">🔍</div>
       <h2 class="empty-state-title">לא נמצאו מסעדות תואמות</h2>
-      <p class="empty-state-text">
-        נסו לחפש שם מסעדה, עיר או קטגוריה אחרת, או לאפס את הסינון הנוכחי.
-      </p>
-      <button type="button" class="btn-reset" id="empty-reset-btn">אפס חיפוש וסינון</button>
+      <p class="empty-state-text">נסו שם מסעדה, עיר או סגנון אחר, או אפסו את הסינון.</p>
+      <button type="button" class="btn-reset">אפס חיפוש וסינון</button>
     `;
-    wrapper.querySelector("#empty-reset-btn").addEventListener("click", () => {
-      state.query = "";
-      state.region = "all";
-      state.category = "all";
-      state.subCategory = "all";
-      state.onlyFavorites = false;
-      els.searchInput.value = "";
-      els.clearSearchBtn.hidden = true;
-      els.favoritesFilterBtn.classList.remove("is-active");
-      els.favoritesFilterBtn.setAttribute("aria-pressed", "false");
-      updateSubfilterPills();
-      renderRegionTabs();
-      renderCategoryChips();
-      render();
-    });
   }
-
+  wrapper.querySelector(".btn-reset").addEventListener("click", resetFilters);
   els.grid.appendChild(wrapper);
 }
 
@@ -417,9 +716,16 @@ function render() {
 
   els.totalCount.textContent = String(RESTAURANTS.length);
   els.filteredCount.textContent = String(filtered.length);
+  els.episodeCount.textContent = String(RESTAURANTS.filter((r) => r.reel?.teaser).length);
   els.favoritesCount.textContent = String(state.favorites.size);
   els.subfilterBar.hidden = state.region !== "usa-canada";
 
+  renderRegionTabs();
+  renderCategoryChips();
+  renderCityOptions();
+  renderSummary(filtered.length);
+
+  releasePlayers(els.grid);
   els.grid.innerHTML = "";
 
   if (filtered.length === 0) {
@@ -428,18 +734,18 @@ function render() {
   }
 
   const fragment = document.createDocumentFragment();
-  filtered.forEach((restaurant, idx) => {
-    const originalIndex = RESTAURANTS.indexOf(restaurant);
-    fragment.appendChild(createCardElement(restaurant, originalIndex, idx));
-  });
+  filtered.forEach((item, idx) => fragment.appendChild(createCardElement(item, idx)));
   els.grid.appendChild(fragment);
 }
 
-function launchConfetti() {
-  if (!els.confettiLayer) return;
-  els.confettiLayer.innerHTML = "";
-  const colors = ["#F59E0B", "#EA580C", "#DC2626", "#FBBF24", "#22C55E"];
+/* ------------------------------------------------------------------ */
+/* Random picker                                                       */
+/* ------------------------------------------------------------------ */
 
+function launchConfetti() {
+  els.confettiLayer.innerHTML = "";
+  if (reducedMotion) return;
+  const colors = ["#F59E0B", "#EA580C", "#DC2626", "#FBBF24", "#22C55E"];
   for (let i = 0; i < 28; i += 1) {
     const piece = document.createElement("span");
     piece.className = "confetti-piece";
@@ -454,42 +760,41 @@ function pickRandomRestaurant() {
   const filtered = getFilteredRestaurants();
   const pool = filtered.length > 0 ? filtered : RESTAURANTS;
   const chosen = pool[Math.floor(Math.random() * pool.length)];
-  const originalIndex = RESTAURANTS.indexOf(chosen);
 
   clearInterval(rouletteTimer);
+  releasePlayers(els.modalBody);
   els.confettiLayer.innerHTML = "";
+  if (els.modal.hidden) lastFocused = document.activeElement;
   els.modal.hidden = false;
   document.body.style.overflow = "hidden";
+  pauseOthers(null);
 
   let ticks = 0;
-  const maxTicks = 7;
   els.modalBody.innerHTML = `
     <div class="roulette-box">
       <div class="roulette-emoji" aria-hidden="true">🍔</div>
       <div class="roulette-name" id="roulette-name">${escapeHtml(pool[0].name)}</div>
     </div>
   `;
+  els.modalCloseBtn.focus();
 
   rouletteTimer = setInterval(() => {
     ticks += 1;
-    const preview = pool[Math.floor(Math.random() * pool.length)];
     const nameEl = document.getElementById("roulette-name");
-    if (nameEl) {
-      nameEl.textContent = preview.name;
-    }
+    if (nameEl) nameEl.textContent = pool[Math.floor(Math.random() * pool.length)].name;
 
-    if (ticks >= maxTicks) {
+    if (ticks >= 7) {
       clearInterval(rouletteTimer);
       els.modalBody.innerHTML = "";
-
       if (filtered.length === 0) {
         const note = document.createElement("p");
         note.className = "modal-note";
-        note.textContent = "האזור המסונן ריק כרגע — הוגרלה מסעדה מכלל המאגר:";
+        note.textContent = "הסינון הנוכחי ריק — הוגרלה מסעדה מכלל המאגר:";
         els.modalBody.appendChild(note);
       }
-
-      els.modalBody.appendChild(createCardElement(chosen, originalIndex, 0));
+      const card = createCardElement(chosen, 0);
+      els.modalBody.appendChild(card);
+      card.querySelector(".card-media")?.__player?.play();
       launchConfetti();
     }
   }, 65);
@@ -497,30 +802,28 @@ function pickRandomRestaurant() {
 
 function closeModal() {
   clearInterval(rouletteTimer);
+  releasePlayers(els.modalBody);
+  els.modalBody.innerHTML = "";
   els.confettiLayer.innerHTML = "";
   els.modal.hidden = true;
   document.body.style.overflow = "";
+  lastFocused?.focus?.();
 }
 
-function escapeHtml(value) {
-  return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+/* ------------------------------------------------------------------ */
+/* Hero embers                                                         */
+/* ------------------------------------------------------------------ */
 
 function initEmberParticles() {
   const canvas = els.emberCanvas;
-  if (!canvas || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!canvas || reducedMotion) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
   let width = 0;
   let height = 0;
+  let visible = true;
   const sparks = [];
-  const sparkCount = 28;
 
   function resize() {
     width = canvas.width = canvas.offsetWidth;
@@ -540,25 +843,28 @@ function initEmberParticles() {
   }
 
   resize();
-  for (let i = 0; i < sparkCount; i += 1) {
-    sparks.push(createSpark(true));
-  }
-
+  for (let i = 0; i < 28; i += 1) sparks.push(createSpark(true));
   window.addEventListener("resize", resize, { passive: true });
 
+  // Stop drawing while the hero is scrolled out of view.
+  new IntersectionObserver(([entry]) => {
+    const wasVisible = visible;
+    visible = entry.isIntersecting;
+    if (visible && !wasVisible) requestAnimationFrame(tick);
+  }).observe(canvas);
+
   function tick() {
+    if (!visible) return;
     ctx.clearRect(0, 0, width, height);
     for (let i = 0; i < sparks.length; i += 1) {
       const s = sparks[i];
       s.y -= s.vy;
       s.x += s.vx;
       s.alpha -= 0.0018;
-
       if (s.y < -10 || s.alpha <= 0) {
         sparks[i] = createSpark(false);
         continue;
       }
-
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fillStyle = `rgba(${s.hue}, ${s.alpha})`;
@@ -570,11 +876,17 @@ function initEmberParticles() {
   requestAnimationFrame(tick);
 }
 
+/* ------------------------------------------------------------------ */
+/* Events                                                              */
+/* ------------------------------------------------------------------ */
+
 function initEvents() {
+  let searchTimer = null;
   els.searchInput.addEventListener("input", (event) => {
     state.query = event.target.value;
     els.clearSearchBtn.hidden = state.query.length === 0;
-    render();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(render, 120);
   });
 
   els.clearSearchBtn.addEventListener("click", () => {
@@ -592,11 +904,16 @@ function initEvents() {
     render();
   });
 
-  els.sortToggleBtn.addEventListener("click", () => {
-    state.sortAlpha = !state.sortAlpha;
-    els.sortToggleBtn.classList.toggle("is-sorted", state.sortAlpha);
-    els.sortToggleBtn.setAttribute("aria-pressed", String(state.sortAlpha));
-    els.sortLabel.textContent = state.sortAlpha ? "מיון: א-ת" : "מיון: מקורי";
+  els.sortSelect.innerHTML = Object.entries(SORTS)
+    .map(([value, { label }]) => `<option value="${value}">⇅ ${label}</option>`)
+    .join("");
+  els.sortSelect.addEventListener("change", () => {
+    state.sort = els.sortSelect.value;
+    render();
+  });
+
+  els.citySelect.addEventListener("change", () => {
+    state.city = els.citySelect.value;
     render();
   });
 
@@ -628,17 +945,20 @@ function initEvents() {
   els.randomBtn.addEventListener("click", pickRandomRestaurant);
   els.rerollBtn.addEventListener("click", pickRandomRestaurant);
   els.modalCloseBtn.addEventListener("click", closeModal);
-
   els.modal.addEventListener("click", (event) => {
-    if (event.target === els.modal) {
-      closeModal();
-    }
+    if (event.target === els.modal) closeModal();
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !els.modal.hidden) {
-      closeModal();
+    if (event.key === "Escape" && !els.modal.hidden) closeModal();
+    if (event.key === "/" && document.activeElement !== els.searchInput && els.modal.hidden) {
+      event.preventDefault();
+      els.searchInput.focus();
     }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pauseOthers(null);
   });
 
   window.addEventListener(
@@ -650,12 +970,14 @@ function initEvents() {
   );
 
   els.backToTopBtn.addEventListener("click", () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
   });
 }
 
-renderRegionTabs();
-renderCategoryChips();
+document.querySelectorAll("[data-ig-profile]").forEach((a) => {
+  a.href = INSTAGRAM_PROFILE;
+});
+
 initEvents();
 initEmberParticles();
 render();
