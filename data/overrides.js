@@ -722,7 +722,16 @@ export const OVERRIDES = {
   "Cdi_R7gISM6": ["הארד רוק קפה ורשה", "ורשה", ""],
   "CdQ71gdINF_": ["Mr. Beef", "קרקוב", ""],
   "CdGbf1AoV_k": ["Jeff's", "ורשה", ""],
-  "CKrM6QsBD9g": ["הגראז׳", "תל אביב", ""]
+  "CKrM6QsBD9g": ["הגראז׳", "תל אביב", ""],
+  "DghsDL0xvQB": ["שמו — כל הסופגניות", "קריית ביאליק", "nr"],
+  "Dge3Z0QRKYb": ["ג׳וס", "ראשון לציון", "k"],
+  "Dgc17UmoXpE": ["בורגר סטיישן — ההמבורגר החדש", "בחן", "ks"],
+  "Dge3V0cxKX_": ["טאגוס — התפריט החדש", "אשקלון", "ks"],
+  "DgXwyOyOQPQ": ["כל הטעמים של לייז ברוסמן", "בת ים", "nr"],
+  "DgXJApmxWEf": ["הנדרסון בורגר", "אור יהודה", "k"],
+  "DgHsPwzR4aM": ["ווסט בורגר", "", "k"],
+  "DgSoou4RXU3": ["אורן משי — דירוג הסופגניות", "", "nr"],
+  "DgRvef6BvQr": ["סופגניות רולדין — הסרטון המלא", "", "nr"]
 };
 
 /**
@@ -737,5 +746,8 @@ export const HIDDEN = {
   De7kcteOrbx: "De1z5TPumjU",
   De4VKiaO_An: "De1z5TPumjU",
   "DfJyAe9O87-": "De1z5TPumjU",
-  "DfFv3B-hO6-": "De_mADaxVz1"
+  "DfFv3B-hO6-": "De_mADaxVz1",
+  "DgR-gjIxIPs": "DfzlXGYRa-9",
+  "DgR-pXRxWRs": "Df121pxOjqV",
+  "DgR-4cDxeqm": "DgFHaYgRzTK"
 };

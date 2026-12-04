@@ -42,7 +42,9 @@
       <nav class="top-links" aria-label="ניווט ראשי">
         <a href="#about">אודות</a>
         <a href="#about-features">מה יש באתר</a>
+        <a href="#fresh">חדש</a>
         <a href="#builder">בנו המבורגר</a>
+        <a href="#battle">קרב המבורגרים</a>
         <a href="#burger-map">מפה</a>
         <a href="#restaurants-grid">כל הסרטונים</a>
       </nav>
@@ -145,6 +147,16 @@
 
   <div class="ticker" id="ticker" role="marquee" aria-label="עובדות על BURGERS.IL"></div>
 
+  <section class="fresh" id="fresh" aria-labelledby="fresh-title">
+    <div class="container">
+      <div class="fresh-head">
+        <h2 class="fresh-title" id="fresh-title"><span class="fresh-flame" aria-hidden="true">🍳</span> חם מהגריל</h2>
+        <p class="fresh-sub" id="fresh-count"></p>
+      </div>
+      <ol class="fresh-row" id="fresh-row"></ol>
+    </div>
+  </section>
+
   <section class="popular" id="popular-section" aria-labelledby="popular-title">
     <svg class="cheese-drip" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0 0H1440V14C1400 14 1392 46 1370 46C1348 46 1350 16 1310 16C1270 16 1262 30 1240 30C1218 30 1216 14 1180 14C1140 14 1134 52 1108 52C1082 52 1080 16 1040 16C1000 16 996 34 974 34C952 34 950 14 910 14C870 14 862 44 840 44C818 44 818 16 780 16C742 16 736 28 716 28C696 28 694 14 656 14C618 14 612 56 586 56C560 56 556 16 520 16C484 16 478 36 456 36C434 36 432 14 396 14C360 14 354 42 332 42C310 42 306 16 270 16C234 16 228 30 208 30C188 30 186 14 150 14C114 14 108 50 84 50C60 50 56 16 0 14Z" fill="url(#cheeseGrad)" />
@@ -197,17 +209,42 @@
     </div>
   </section>
 
+  <section class="battle" id="battle" aria-labelledby="battle-title">
+    <div class="container">
+      <div class="battle-head">
+        <div>
+          <span class="about-kicker">משחק</span>
+          <h2 id="battle-title" class="bb-title">⚔️ קרב המבורגרים</h2>
+          <p class="bb-sub">שני סרטונים של BURGERS.IL נכנסים לזירה. נחשו איזה מהם קיבל יותר צפיות, ותראו כמה אתם מחזיקים ברצף.</p>
+        </div>
+        <div class="battle-score" aria-label="ניקוד">
+          <span>רצף <b class="battle-streak">0</b></span>
+          <span>🏆 שיא <b class="battle-best">0</b></span>
+        </div>
+      </div>
+      <p class="battle-msg" aria-live="polite"></p>
+      <div class="battle-arena"></div>
+      <button type="button" class="battle-next" hidden>🔁 קרב חדש</button>
+    </div>
+  </section>
+
   <section class="burger-map" id="burger-map" aria-labelledby="map-title">
     <div class="container">
       <div class="map-head">
         <h2 id="map-title" class="bb-title">🗺️ מפת ההמבורגרים</h2>
         <span class="map-count"></span>
       </div>
-      <p class="bb-sub">בחרו עיר כדי לראות אותה ב-Google Maps עם כל המקומות ש-BURGERS.IL צילמו בה. לחיצה על מקום מציגה אותו על המפה.</p>
-      <div class="map-zoom" role="group" aria-label="אזור">
-        <button type="button" data-scope="israel" class="is-active">🇮🇱 בארץ</button>
-        <button type="button" data-scope="abroad">✈️ בחו״ל</button>
+      <p class="bb-sub">בחרו עיר כדי לראות אותה ב-Google Maps עם כל המקומות ש-BURGERS.IL צילמו בה, חפשו מקום, או לחצו ״קרוב אליי״ כדי למצוא את העיר הקרובה אליכם. לחיצה על מקום מציגה אותו על המפה, עם ניווט ב-Waze או ב-Google Maps.</p>
+      <div class="gmap-tools">
+        <div class="map-zoom" role="group" aria-label="אזור">
+          <button type="button" data-scope="israel" class="is-active">🇮🇱 בארץ</button>
+          <button type="button" data-scope="abroad">✈️ בחו״ל</button>
+        </div>
+        <input type="search" class="gmap-search" placeholder="חפשו מקום או עיר במפה…" aria-label="חיפוש מקום או עיר במפה" />
+        <button type="button" class="gmap-btn gmap-near">📍 קרוב אליי</button>
+        <button type="button" class="gmap-btn gmap-random">🎲 מקום אקראי</button>
       </div>
+      <p class="gmap-status" aria-live="polite"></p>
       <div class="gmap">
         <div class="gmap-side">
           <div class="gmap-cities" role="group" aria-label="ערים"></div>
@@ -318,7 +355,17 @@
         <li class="feature">
           <span class="feature-icon" aria-hidden="true">🗺️</span>
           <strong>מפת ההמבורגרים</strong>
-          <p>בחרו עיר ותראו אותה ב-Google Maps עם כל המקומות ש-BURGERS.IL צילמו בה. לחיצה על מקום מציגה אותו על המפה, ויש גם כפתור לפתיחה באפליקציית Google Maps.</p>
+          <p>בחרו עיר ותראו אותה ב-Google Maps עם כל המקומות ש-BURGERS.IL צילמו בה. חפשו מקום במפה, לחצו ״📍 קרוב אליי״ כדי למצוא את העיר הקרובה אליכם (המיקום לא נשלח לשום מקום), או ״🎲 מקום אקראי״. לכל מקום יש ניווט ב-Waze וב-Google Maps, ותג ״חדש!״ לסרטונים מהשבועיים האחרונים.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">🍳</span>
+          <strong>חם מהגריל</strong>
+          <p>הסרטונים החדשים ביותר בשורה אחת בראש העמוד. האתר בודק בעצמו כל כמה ימים אם עלו סרטונים חדשים ומוסיף אותם אוטומטית.</p>
+        </li>
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">⚔️</span>
+          <strong>קרב המבורגרים</strong>
+          <p>משחק: שני סרטונים בזירה, ואתם מנחשים איזה קיבל יותר צפיות. כמה תחזיקו ברצף? השיא נשמר בדפדפן.</p>
         </li>
         <li class="feature">
           <span class="feature-icon" aria-hidden="true">🍔</span>
@@ -452,5 +499,6 @@
   <script type="module" src="reels.js"></script>
   <script type="module" src="map.js"></script>
   <script type="module" src="fun.js"></script>
+  <script type="module" src="extras.js"></script>
 </body>
 </html>

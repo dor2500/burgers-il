@@ -15,8 +15,10 @@ TARGET_S, MIN_S, MAX_S = 5.0, 3.5, 8.0
 src = Path(sys.argv[1])
 updated = 0
 for cut_file in sorted((src / "cuts").glob("*.json")):
+    if cut_file.name.endswith(".words.json"):  # word timings saved by cutpoints.py, not a cut
+        continue
     data = json.loads(cut_file.read_text(encoding="utf-8"))
-    if data.get("reason") != "music-fade":
+    if not isinstance(data, dict) or data.get("reason") != "music-fade":
         continue
     video = src / "raw" / f"{cut_file.stem}.mp4"
     if not video.exists():

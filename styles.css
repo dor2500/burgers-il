@@ -4044,6 +4044,174 @@ kbd {
     max-height: 420px;
   }
 }
+
+/* Map tools: scope, search, near me, random */
+.gmap-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.gmap-tools .map-zoom {
+  margin: 0;
+}
+
+.gmap-search {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.gmap-search:focus-visible {
+  outline: 2px solid var(--bun-gold);
+  outline-offset: 1px;
+}
+
+.gmap-btn {
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-accent);
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--cheese-glow);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.gmap-btn:hover {
+  background: rgba(245, 158, 11, 0.2);
+  transform: translateY(-1px);
+}
+
+.gmap-btn:active {
+  transform: scale(0.96);
+}
+
+.gmap-status {
+  min-height: 1.3em;
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+}
+
+.gmap .gmap-place {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gmap-place img,
+.gmap-place > span:first-child {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+}
+
+.gmap-place-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gmap-place-text small {
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.76rem;
+}
+
+.gmap-new {
+  margin-inline-start: auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--ketchup-red);
+  color: #fff;
+  font-size: 0.7rem;
+  font-style: normal;
+  font-weight: 900;
+  animation: newPulse 1.4s ease-in-out infinite;
+}
+
+.gmap-new-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+}
+
+@keyframes newPulse {
+  50% {
+    transform: scale(1.12);
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.7);
+  }
+}
+
+/* A burger "pin" drops on the map whenever it moves to a new place */
+.gmap {
+  position: relative;
+}
+
+.gmap::after {
+  content: "🍔";
+  position: absolute;
+  inset-inline-start: calc(min(360px, 40%) + 14px + (100% - min(360px, 40%) - 14px) / 2);
+  top: 50%;
+  font-size: 34px;
+  translate: 50% -100%;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.5));
+}
+
+.gmap.is-pinged::after {
+  animation: pinDrop 1.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes pinDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-120px);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+}
+
+@media (max-width: 760px) {
+  .gmap::after {
+    inset-inline-start: 50%;
+    top: 170px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gmap-new,
+  .gmap.is-pinged::after {
+    animation: none;
+  }
+}
 /* ==========================================
    Fun: ticker, tilt, reveal, sesame trail, sound toggle, grill, order-up
    ========================================== */
@@ -4343,4 +4511,375 @@ kbd {
 html,
 body {
   overflow-x: clip;
+}
+
+/* ==========================================
+   Fresh off the grill (newest videos)
+   ========================================== */
+.fresh {
+  padding-block: 26px 8px;
+}
+
+.fresh-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin-bottom: 12px;
+}
+
+.fresh-title {
+  margin: 0;
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+  font-weight: 900;
+}
+
+.fresh-flame {
+  display: inline-block;
+  animation: panShake 1.2s ease-in-out infinite;
+}
+
+@keyframes panShake {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-12deg) translateY(-2px); }
+  40% { transform: rotate(8deg); }
+}
+
+.fresh-sub {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.fresh-row {
+  list-style: none;
+  margin: 0;
+  padding: 4px 2px 12px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 150px;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+.fresh-tile {
+  scroll-snap-align: start;
+  animation: freshIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+
+@keyframes freshIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.95); }
+}
+
+.fresh-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fresh-media {
+  position: relative;
+  display: block;
+  aspect-ratio: 9 / 14;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid rgba(245, 158, 11, 0.35);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.fresh-btn:hover .fresh-media,
+.fresh-btn:focus-visible .fresh-media {
+  transform: translateY(-4px) rotate(-1deg);
+  border-color: var(--bun-gold);
+  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.25);
+}
+
+.fresh-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fresh-badge {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--ketchup-red);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  box-shadow: 0 2px 10px rgba(220, 38, 38, 0.5);
+  animation: newPulse 1.6s ease-in-out infinite;
+}
+
+/* Steam rising off the fresh videos */
+.fresh-steam {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 60%;
+  pointer-events: none;
+}
+
+.fresh-steam i {
+  position: absolute;
+  bottom: -10px;
+  width: 26px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.45), transparent 70%);
+  filter: blur(6px);
+  opacity: 0;
+  animation: steam 3.2s ease-in infinite;
+}
+
+.fresh-steam i:nth-child(1) { left: 18%; }
+.fresh-steam i:nth-child(2) { left: 45%; animation-delay: 1.1s; }
+.fresh-steam i:nth-child(3) { left: 70%; animation-delay: 2.1s; }
+
+@keyframes steam {
+  0% { opacity: 0; transform: translateY(0) scaleX(0.8); }
+  30% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-110px) scaleX(1.6) rotate(12deg); }
+}
+
+.fresh-name {
+  font-weight: 800;
+  font-size: 0.88rem;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.fresh-when {
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+}
+
+/* ==========================================
+   Burger battle (higher / lower)
+   ========================================== */
+.battle {
+  padding-block: 40px;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(220, 38, 38, 0.12), transparent 60%),
+    repeating-linear-gradient(135deg, transparent 0 22px, rgba(255, 255, 255, 0.015) 22px 44px);
+}
+
+.battle-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.battle-score {
+  display: flex;
+  gap: 10px;
+}
+
+.battle-score span {
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  font-weight: 700;
+}
+
+.battle-score b {
+  color: var(--cheese-glow);
+  font-size: 1.15rem;
+}
+
+.battle-msg {
+  min-height: 1.5em;
+  margin: 14px 0;
+  font-weight: 800;
+  text-align: center;
+}
+
+.battle-msg.is-good { color: #4ade80; }
+.battle-msg.is-bad { color: #f87171; }
+
+.battle-arena {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.battle-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 20px;
+  border: 2px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s, box-shadow 0.2s, opacity 0.3s;
+  animation: battleIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.battle-card[data-i="1"] {
+  animation-name: battleInRight;
+}
+
+@keyframes battleIn {
+  from { opacity: 0; transform: translateX(60px) rotate(6deg); }
+}
+
+@keyframes battleInRight {
+  from { opacity: 0; transform: translateX(-60px) rotate(-6deg); }
+}
+
+.battle-card:hover:not(:disabled) {
+  transform: translateY(-6px) scale(1.03);
+  border-color: var(--bun-gold);
+  box-shadow: 0 14px 34px rgba(245, 158, 11, 0.25);
+}
+
+.battle-card:disabled {
+  cursor: default;
+}
+
+.battle-media {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.battle-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.battle-name {
+  font-size: 1rem;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.battle-city {
+  color: var(--text-secondary);
+}
+
+.battle-views {
+  font-weight: 900;
+  color: var(--cheese-glow);
+  font-variant-numeric: tabular-nums;
+}
+
+.battle-card.is-winner {
+  border-color: #4ade80;
+  box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.2), 0 14px 34px rgba(74, 222, 128, 0.2);
+  transform: scale(1.04);
+}
+
+.battle-card.is-loser {
+  opacity: 0.55;
+  transform: scale(0.95);
+  filter: grayscale(0.6);
+}
+
+.battle-vs {
+  font: 900 2rem/1 "Rubik", sans-serif;
+  color: var(--ketchup-red);
+  text-shadow: 0 0 18px rgba(220, 38, 38, 0.6);
+  animation: vsPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes vsPulse {
+  50% { transform: scale(1.18) rotate(-6deg); }
+}
+
+.battle-watch,
+.battle-next {
+  grid-column: 1 / -1;
+  justify-self: center;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border-accent);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--cheese-glow);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.battle-next {
+  display: block;
+  margin: 14px auto 0;
+}
+
+.battle-next[hidden] {
+  display: none;
+}
+
+.battle-burst {
+  position: fixed;
+  z-index: 80;
+  pointer-events: none;
+}
+
+.battle-burst span {
+  position: absolute;
+  font-size: 26px;
+  animation: battleBurst 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes battleBurst {
+  to {
+    transform: translate(var(--dx), var(--dy)) rotate(200deg) scale(0.6);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .battle-arena {
+    gap: 8px;
+  }
+
+  .battle-vs {
+    font-size: 1.3rem;
+  }
+
+  .battle-name {
+    font-size: 0.85rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fresh-flame,
+  .fresh-tile,
+  .fresh-badge,
+  .fresh-steam i,
+  .battle-card,
+  .battle-vs {
+    animation: none !important;
+  }
 }

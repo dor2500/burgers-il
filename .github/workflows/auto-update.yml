@@ -1,0 +1,91 @@
+# Every 3 days: look for new @burgers.il videos, cut their teasers and publish them to the site.
+# Runs the same pipeline as the README (fetch → transcribe → cut points → build → check) on the NEW
+# videos only; everything already on the site is kept as-is by scripts/build-catalog.mjs.
+#
+# If Instagram refuses anonymous access from GitHub's servers, add a repository secret IG_SESSIONID
+# (the "sessionid" cookie of any Instagram account) and the next run will use it.
+name: Auto-update videos
+
+on:
+  schedule:
+    - cron: "17 6 */3 * *" # 06:17 UTC on every 3rd day
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: auto-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      WORK: ${{ github.workspace }}/../work
+      IG_SESSIONID: ${{ secrets.IG_SESSIONID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q yt-dlp instaloader "faster-whisper==1.2.1" "av<16"
+
+      - name: Look for new videos
+        id: discover
+        run: |
+          mkdir -p "$WORK"
+          n=$(python scripts/discover.py "$WORK" | tail -1)
+          echo "new=$n" >> "$GITHUB_OUTPUT"
+          echo "New videos: $n" >> "$GITHUB_STEP_SUMMARY"
+          cat "$WORK/todo.tsv" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Cache the speech model
+        if: steps.discover.outputs.new != '0'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-ivrit-turbo-ct2
+
+      - name: Download
+        if: steps.discover.outputs.new != '0'
+        working-directory: ${{ env.WORK }}
+        run: bash "$GITHUB_WORKSPACE/scripts/fetch-reels.sh" todo.tsv
+
+      - name: Transcribe
+        if: steps.discover.outputs.new != '0'
+        run: python scripts/transcribe.py "$WORK"
+
+      - name: Teaser cut points and build
+        if: steps.discover.outputs.new != '0'
+        run: |
+          node scripts/build-catalog.mjs "$WORK" --jobs=4   # writes names.json for the cut points
+          python scripts/cutpoints.py "$WORK"
+          python scripts/scene_cuts.py "$WORK"
+          for f in "$WORK"/raw/ig_*.mp4; do k=$(basename "$f" .mp4); rm -f "media/teasers/${k#ig_}.mp4"; done
+          node scripts/build-catalog.mjs "$WORK" --jobs=4
+          node scripts/check.mjs
+
+      - name: Publish
+        if: steps.discover.outputs.new != '0'
+        run: |
+          git add -A data media
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git config user.name "burgers-il-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Auto-update: ${{ steps.discover.outputs.new }} new video(s) from @burgers.il"
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null || true
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -163,15 +163,49 @@ const curatedByCode = new Map(RESTAURANTS.map((r) => [shortcodeOf(r.reelUrl), r]
 const allCodes = new Set([...Object.keys(views), ...curatedByCode.keys()]);
 for (const code of Object.keys(HIDDEN)) allCodes.delete(code);
 
+// The catalog currently on the site: kept for videos this run has no source data for (see below), and
+// used to spot "trial" re-posts — a NEW reel whose speech is the same as a video already on the site.
+const videosPath = join(ROOT, "data", "videos.js");
+const indexPath = join(ROOT, "data", "search-index.js");
+const { VIDEOS: previous = [] } = existsSync(videosPath) ? await import(pathToFileURL(videosPath).href) : {};
+const { SEARCH_INDEX: previousIndex = {} } = existsSync(indexPath) ? await import(pathToFileURL(indexPath).href) : {};
+const previousCodes = new Set(previous.map((v) => v.shortcode));
+// Speech-to-text differs slightly between runs, so compare the opening words as a set (≥ 75% overlap).
+const speechWords = (t) => (t.length >= 80 ? new Set(t.split(/\s+/).slice(0, 60)) : null);
+const previousSpeech = previous
+  .map((v) => [v.shortcode, speechWords(previousIndex[v.id]?.speech || "")])
+  .filter(([, w]) => w);
+function speechTwin(text, code) {
+  const words = speechWords(text);
+  if (!words) return null;
+  for (const [owner, other] of previousSpeech) {
+    if (owner === code) continue;
+    let common = 0;
+    for (const w of words) if (other.has(w)) common++;
+    if (common / (words.size + other.size - common) >= 0.75) return owner;
+  }
+  return null;
+}
+
 const entries = [];
 const missing = [];
+const duplicates = [];
 await pool([...allCodes], jobs, async (code) => {
   const curated = curatedByCode.get(code);
   const key = curated ? curated.id : `ig_${code}`;
   const info = readJson(join(srcDir, "meta", `${key}.info.json`));
-  if (!info && !curated) {
+  // No metadata here: a curated place already on the site is carried over below with all its data.
+  if (!info && (!curated || previousCodes.has(code))) {
     missing.push(code);
     return;
+  }
+  if (!curated && !previousCodes.has(code) && !OVERRIDES[code]) {
+    const tf = join(srcDir, "transcripts", `${key}.txt`);
+    const owner = existsSync(tf) ? speechTwin(cleanText(readFileSync(tf, "utf8")), code) : null;
+    if (owner) {
+      duplicates.push(`${code}=${owner}`);
+      return;
+    }
   }
   const id = curated ? curated.id : code;
   const raw = join(srcDir, "raw", `${key}.mp4`);
@@ -254,6 +288,29 @@ await pool([...allCodes], jobs, async (code) => {
     _search: { caption: cleanText(caption), speech: transcript }
   });
 });
+
+// Keep videos already on the site that this run has no source data for (e.g. the scheduled workflow only
+// downloads the NEW reels): carry them over from the current data/videos.js, with fresh views / labels.
+if (duplicates.length) console.log(`skipped ${duplicates.length} re-posts of videos already on the site (new=original): ${duplicates.join(" ")}`);
+{
+  const built = new Set(entries.map((e) => e.shortcode));
+  let carried = 0;
+  for (const old of previous) {
+    if (built.has(old.shortcode) || HIDDEN[old.shortcode]) continue;
+    const e = structuredClone(old);
+    if (Number.isFinite(views[e.shortcode])) e.reel.views = views[e.shortcode];
+    const [oName, oCity] = OVERRIDES[e.shortcode] || [];
+    if (oName) Object.assign(e, { name: oName, named: true, nameSource: "override" });
+    if (oCity) {
+      const region = findCity(oCity)?.region || e.regionId;
+      Object.assign(e, { city: oCity, regionId: region, regionLabel: REGION_LABELS[region] });
+    }
+    e._search = previousIndex[e.id] || { caption: "", speech: "" };
+    entries.push(e);
+    carried++;
+  }
+  if (carried) console.log(`kept ${carried} existing videos without local source data`);
+}
 
 entries.sort((a, b) => (b.reel.uploadDate || "").localeCompare(a.reel.uploadDate || "") || a.id.localeCompare(b.id));
 const chronological = entries.filter((e) => e.reel.uploadDate).reverse();
