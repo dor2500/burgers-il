@@ -38,7 +38,10 @@
 
 ## עדכון אוטומטי
 
-ה-workflow [`.github/workflows/auto-update.yml`](.github/workflows/auto-update.yml) רץ **כל 3 ימים** (ואפשר גם ידנית: Actions → Auto-update videos → Run workflow):
+**כל 3 ימים** משימה מתוזמנת ב-Windows (״BURGERS.IL auto-update״) מריצה את [`scripts/auto-update-local.sh`](scripts/auto-update-local.sh). אם המחשב היה כבוי, היא רצה כשהוא נדלק. הלוג נשמר ב-`~/burgers-work/auto-update.log`.
+הסריקה רצה מהמחשב כי אינסטגרם מציג את הפרופיל הציבורי לחיבור ביתי, אבל שולח את השרתים של GitHub לדף התחברות.
+
+מה היא עושה:
 
 1. `scripts/discover.py` קורא את הפרופיל הציבורי ומוצא סרטונים שעוד אין באתר.
 2. מוריד אותם, מתמלל, מחשב נקודת חיתוך נקייה לטיזר ובונה את הקטלוג. כל מה שכבר באתר נשמר כמו שהוא.
@@ -46,7 +49,7 @@
 4. מריץ את הבדיקות, ואם הכול תקין, מבצע commit ו-push, והאתר מתעדכן.
 
 שמות המקומות בסרטונים שנוספו אוטומטית מזוהים מהכיתוב. כדי לתקן שם, מוסיפים שורה ל-`data/overrides.js` (גם בלי להוריד שוב את הסרטונים).
-אם אינסטגרם חוסם גישה אנונימית מהשרתים של GitHub, מוסיפים secret בשם `IG_SESSIONID` (העוגייה `sessionid` של חשבון אינסטגרם כלשהו).
+גיבוי: ה-workflow [`.github/workflows/auto-update.yml`](.github/workflows/auto-update.yml) מריץ את אותו תהליך ב-GitHub כל 3 ימים, אבל הוא מוצא סרטונים רק אם מוסיפים secret בשם `IG_SESSIONID` (העוגייה `sessionid` של חשבון אינסטגרם). בלעדיו הוא מדלג בשקט.
 
 ## עדכון האתר עם סרטונים חדשים (ידני)
 

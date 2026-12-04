@@ -1,3 +1,5 @@
+# Backup for the local scheduled scan (scripts/auto-update-local.sh): Instagram usually sends GitHub's
+# servers to a login page, so this only finds videos once an IG_SESSIONID secret is set.
 # Every 3 days: look for new @burgers.il videos, cut their teasers and publish them to the site.
 # Runs the same pipeline as the README (fetch → transcribe → cut points → build → check) on the NEW
 # videos only; everything already on the site is kept as-is by scripts/build-catalog.mjs.
@@ -45,11 +47,17 @@ jobs:
       - name: Look for new videos
         id: discover
         run: |
+          set -o pipefail
           mkdir -p "$WORK"
-          n=$(python scripts/discover.py "$WORK" | tail -1)
-          echo "new=$n" >> "$GITHUB_OUTPUT"
-          echo "New videos: $n" >> "$GITHUB_STEP_SUMMARY"
-          cat "$WORK/todo.tsv" >> "$GITHUB_STEP_SUMMARY" || true
+          if n=$(python scripts/discover.py "$WORK" | tail -1) && [[ "$n" =~ ^[0-9]+$ ]]; then
+            echo "new=$n" >> "$GITHUB_OUTPUT"
+            echo "New videos: $n" >> "$GITHUB_STEP_SUMMARY"
+            cat "$WORK/todo.tsv" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "new=0" >> "$GITHUB_OUTPUT"
+            echo "::warning::Instagram asked for a login from GitHub's servers. Add an IG_SESSIONID secret, or rely on the local scheduled scan (scripts/auto-update-local.sh)."
+            echo "Instagram asked for a login from GitHub's servers — skipped. Add an IG_SESSIONID secret, or rely on the local scheduled scan." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Cache the speech model
         if: steps.discover.outputs.new != '0'

@@ -29,7 +29,10 @@ overrides = (ROOT / "data" / "overrides.js").read_text(encoding="utf-8")
 hidden_block = overrides.split("export const HIDDEN", 1)[1] if "export const HIDDEN" in overrides else ""
 known |= set(re.findall(r'"([A-Za-z0-9_-]{9,14})"\s*:', hidden_block))
 
-L = instaloader.Instaloader(quiet=True, download_pictures=False, download_videos=False, save_metadata=False)
+L = instaloader.Instaloader(
+    quiet=True, download_pictures=False, download_videos=False, save_metadata=False,
+    max_connection_attempts=2, request_timeout=60,
+)
 if os.environ.get("IG_SESSIONID"):
     L.context._session.cookies.set("sessionid", os.environ["IG_SESSIONID"], domain=".instagram.com")
 
