@@ -83,6 +83,7 @@ jobs:
           python scripts/scene_cuts.py "$WORK"
           for f in "$WORK"/raw/ig_*.mp4; do k=$(basename "$f" .mp4); rm -f "media/teasers/${k#ig_}.mp4"; done
           node scripts/build-catalog.mjs "$WORK" --jobs=4
+          node scripts/geocode-places.mjs || true
           node scripts/check.mjs
 
       - name: Publish

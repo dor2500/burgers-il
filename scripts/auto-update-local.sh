@@ -37,6 +37,7 @@ node scripts/build-catalog.mjs "$IG" --jobs=8       # names.json for the cut poi
 "$PY" scripts/scene_cuts.py "$IG"
 cut -f1 "$RUN/todo.tsv" | while read -r key; do rm -f "media/teasers/${key#ig_}.mp4"; done
 node scripts/build-catalog.mjs "$IG" --jobs=8
+node scripts/geocode-places.mjs || true            # map pins for new places
 node scripts/check.mjs
 
 git add -A data media
