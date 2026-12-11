@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; background: radial-gradient(600px 300px at 50% 20%, #3b1a12, #0b0f19 70%);
+         color: #f8fafc; font-family: system-ui, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+  .b { font-size: 72px; animation: f 2.4s ease-in-out infinite; }
+  @keyframes f { 50% { transform: translateY(-10px) rotate(-6deg); } }
+  h1 { margin: 12px 0 6px; font-size: 1.5rem; }
+  p { color: #94a3b8; margin: 0 0 22px; }
+  button { border: 0; border-radius: 999px; padding: 14px 28px; font: 800 1rem system-ui, sans-serif; color: #fff;
+           background: linear-gradient(180deg, #f97316, #dc2626); box-shadow: 0 12px 30px -12px #dc2626; }
+</style>
+</head>
+<body>
+  <main>
+    <div class="b">🍔</div>
+    <h1>אין חיבור לאינטרנט</h1>
+    <p>ההמבורגרים מחכים לכם. בדקו את החיבור ונסו שוב.</p>
+    <button onclick="BurgersApp.retry()">נסו שוב</button>
+  </main>
+</body>
+</html>

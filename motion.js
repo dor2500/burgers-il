@@ -65,3 +65,22 @@ if (!reducedMotion) {
     dot.addEventListener("animationend", () => dot.remove());
   });
 }
+
+/* Android app hooks (the app's user agent ends with "BurgersILApp"):
+ * window.__appBack() closes the top-most overlay and says whether it did, for the hardware back button. */
+const OVERLAYS = [
+  [".reels:not([hidden])", (el) => el],
+  [".kpal:not([hidden])", (el) => el.querySelector(".kpal-input")],
+  ["#random-modal:not([hidden])", (el) => el],
+  ["#chat-panel:not([hidden])", (el) => el]
+];
+window.__appBack = () => {
+  for (const [sel, target] of OVERLAYS) {
+    const el = document.querySelector(sel);
+    if (!el) continue;
+    target(el).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    return true;
+  }
+  return false;
+};
+if (/BurgersILApp/.test(navigator.userAgent)) document.documentElement.classList.add("in-app");

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#0B0F19</color>
+    <color name="ember">#F97316</color>
+
+    <style name="Theme.Burgers" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:statusBarColor">@color/ink</item>
+        <item name="android:navigationBarColor">@color/ink</item>
+        <item name="android:colorAccent">@color/ember</item>
+    </style>
+
+    <style name="Theme.Burgers.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ink</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_burger</item>
+        <item name="postSplashScreenTheme">@style/Theme.Burgers</item>
+    </style>
+</resources>

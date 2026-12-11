@@ -331,6 +331,12 @@ writeFileSync(
   `${banner}export const TEASER_SECONDS = ${TEASER_SECONDS};
 export const MAX_TEASER_SECONDS = ${MAX_TEASER_SECONDS};\nexport const EPISODE_TOTAL = ${chronological.length};\nexport const VIDEOS = ${JSON.stringify(entries)};\n`
 );
+// A tiny file for the Android app's "new reel" notification (it polls this, not the 600 KB catalog).
+const newest = [...entries].sort((x, y) => (y.reel?.uploadDate || "").localeCompare(x.reel?.uploadDate || ""))[0];
+writeFileSync(
+  join(ROOT, "data", "latest.json"),
+  JSON.stringify({ count: chronological.length, id: newest?.id || "", name: newest?.name || "", city: newest?.city || "", date: newest?.reel?.uploadDate || "" }) + "\n"
+);
 writeFileSync(join(ROOT, "data", "search-index.js"), `${banner}export const SEARCH_INDEX = ${JSON.stringify(searchIndex)};\n`);
 
 // Place names per raw-file key, for scripts/cutpoints.py ("the teaser must include the place's name").

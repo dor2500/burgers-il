@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BURGERS.IL</string>
+    <string name="channel_new">סרטונים חדשים</string>
+    <string name="channel_new_desc">התראה כשעולה ביקורת המבורגר חדשה</string>
+    <string name="share_via">שיתוף באמצעות</string>
+</resources>
