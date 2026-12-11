@@ -77,6 +77,7 @@ const ICONS = {
   pause: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>`,
   replay: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   muted: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+  pin: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21.5s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.6" fill="currentColor"/></svg>`,
   sound: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
 };
 
@@ -556,6 +557,7 @@ function createCardElement(item, staggerIndex = 0) {
   card.className = `restaurant-card${item.named === false ? " is-unnamed" : ""}`;
   card.style.setProperty("--stagger", String(Math.min(staggerIndex, 12)));
   card.setAttribute("aria-labelledby", `title-${item.id}`);
+  card.dataset.id = item.id;
   const isFav = state.favorites.has(item.id);
   const reel = item.reel;
   const href = reelHref(item);
@@ -640,6 +642,7 @@ function createCardElement(item, staggerIndex = 0) {
             ${remaining ? `<small>עוד ${formatClock(remaining)} דקות של סקירה ←</small>` : ""}
           </span>
         </a>
+        ${item.city && item.named !== false ? `<button type="button" class="btn-locate" aria-label="הצג את ${escapeHtml(item.name)} במפה" title="הצג במפה">${ICONS.pin}</button>` : ""}
         <button type="button" class="btn-copy-link" aria-label="שתפו את ${escapeHtml(item.name)}" title="שתפו קישור למקום">
           ${ICONS.copy}
         </button>
@@ -664,6 +667,16 @@ function createCardElement(item, staggerIndex = 0) {
   if (reel?.teaser) createTeaserPlayer(media, item);
 
   card.querySelector(".btn-fav").addEventListener("click", () => toggleFavorite(item.id));
+  card.querySelector(".btn-locate")?.addEventListener("click", () => {
+    if (!els.modal.hidden) closeModal();
+    showOnMap(item.id);
+  });
+  // List → map: hovering (or focusing) a card lifts its pin.
+  const hover = (on) => dispatchEvent(new CustomEvent("burgers:hover", { detail: { id: item.id, on } }));
+  card.addEventListener("pointerenter", () => hover(true));
+  card.addEventListener("pointerleave", () => hover(false));
+  card.addEventListener("focusin", () => hover(true));
+  card.addEventListener("focusout", () => hover(false));
   card.querySelector(".btn-copy-link").addEventListener("click", async () => {
     const placeUrl = `${location.origin}${location.pathname}#${item.id}`;
     if (navigator.share && !canHover) {
@@ -841,8 +854,16 @@ function renderEmptyState() {
   els.grid.appendChild(wrapper);
 }
 
+/** Tell the map (map.js) what the list shows now. Kept on window too, for a map that loads later. */
+function publishFiltered(items) {
+  window.__burgersFiltered = { items, filtersActive: hasActiveFilters() };
+  dispatchEvent(new CustomEvent("burgers:filtered", { detail: window.__burgersFiltered }));
+}
+
 function render() {
   const filtered = getFilteredRestaurants();
+  publishFiltered(filtered);
+  updateFiltersDot();
 
   els.totalCount.textContent = String(RESTAURANTS.length);
   els.filteredCount.textContent = String(filtered.length);
@@ -890,6 +911,7 @@ function render() {
     }
   };
   more.addEventListener("click", appendPage);
+  pager = { filtered, appendPage, shown: () => shown };
 
   els.grid.appendChild(sentinel);
   els.grid.appendChild(more);
@@ -905,6 +927,83 @@ function render() {
 
 const PAGE_SIZE = 24;
 let pageObserver = null;
+let pager = null;
+
+/* ------------------------------------------------------------------ */
+/* List ⇄ map                                                          */
+/* ------------------------------------------------------------------ */
+
+const explorer = document.getElementById("explorer");
+const viewToggle = document.getElementById("view-toggle");
+const isSplit = () => matchMedia("(min-width: 1100px)").matches;
+const isPhone = () => matchMedia("(max-width: 760px)").matches;
+
+/** Phones show either the list or the map; wider screens show both. */
+function setView(view) {
+  explorer.dataset.view = view;
+  viewToggle.setAttribute("aria-pressed", String(view === "map"));
+  viewToggle.querySelector(".view-toggle-label").textContent = view === "map" ? "רשימה" : "מפה";
+  viewToggle.querySelector(".view-toggle-icon").textContent = view === "map" ? "☰" : "🗺️";
+}
+
+function showOnMap(id) {
+  if (isPhone()) setView("map");
+  if (!isSplit()) document.getElementById("burger-map").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+  dispatchEvent(new CustomEvent("burgers:locate", { detail: { id } }));
+}
+
+/** Make sure the card is rendered (later pages load lazily), scroll to it and light it up. */
+function revealCard(id, { scroll = true } = {}) {
+  if (!pager) return null;
+  const index = pager.filtered.findIndex((r) => r.id === id);
+  if (index < 0) return null;
+  while (pager.shown() <= index) pager.appendPage();
+  const card = els.grid.querySelector(`.restaurant-card[data-id="${CSS.escape(id)}"]`);
+  if (!card) return null;
+  els.grid.querySelectorAll(".restaurant-card.is-spotlight").forEach((c) => c.classList.remove("is-spotlight"));
+  void card.offsetWidth;
+  card.classList.add("is-spotlight");
+  setTimeout(() => card.classList.remove("is-spotlight"), 2600);
+  if (scroll) card.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+  return card;
+}
+
+/* Phones: the secondary filters (city, year, sort, favourites, styles) fold away behind "סינון". */
+const controlsBar = document.querySelector(".controls-bar");
+const filtersToggle = document.getElementById("filters-toggle");
+filtersToggle.addEventListener("click", () => {
+  const open = !controlsBar.classList.contains("is-expanded");
+  controlsBar.classList.toggle("is-expanded", open);
+  filtersToggle.setAttribute("aria-expanded", String(open));
+});
+function updateFiltersDot() {
+  filtersToggle.querySelector(".filters-toggle-dot").hidden = !(
+    state.category !== "all" ||
+    state.city !== "all" ||
+    state.year !== "all" ||
+    state.onlyFavorites ||
+    state.sort !== "default"
+  );
+}
+// The sticky map sits right under the sticky filter bar, whose height depends on the chips.
+new ResizeObserver(([entry]) =>
+  document.documentElement.style.setProperty("--bar-h", `${Math.round(entry.borderBoxSize?.[0]?.blockSize ?? controlsBar.offsetHeight)}px`)
+).observe(controlsBar);
+
+viewToggle.addEventListener("click", () => {
+  setView(explorer.dataset.view === "map" ? "list" : "map");
+  explorer.scrollIntoView({ behavior: "auto", block: "start" });
+});
+// Map popup → "הצג ברשימה".
+addEventListener("burgers:reveal", (event) => {
+  if (isPhone()) setView("list");
+  requestAnimationFrame(() => revealCard(event.detail.id));
+});
+// A pin was clicked: on screens that show both, bring its card into view next to the map.
+addEventListener("burgers:pin", (event) => {
+  if (isPhone()) return;
+  revealCard(event.detail.ids[0], { scroll: isSplit() });
+});
 
 /* ------------------------------------------------------------------ */
 /* Shareable URL state (?q=…&cat=…&city=…&region=…&sort=… / #place-id) */

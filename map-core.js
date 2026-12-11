@@ -53,3 +53,17 @@ export function mapPlaces(videos) {
   }
   return [...places.values()];
 }
+
+/**
+ * Where to put a place's pin: the geocoded address when there is one (exact), otherwise the centre of
+ * its city / country (approx). Returns { lat, lng, address, approx } or null.
+ */
+export function placeCoords(place, { PLACE_COORDS = {}, EXACT_COORDS = {}, APPROX_COORDS = {} } = {}) {
+  const exact = PLACE_COORDS[place.query] || EXACT_COORDS[place.query];
+  if (exact) return { lat: exact[0], lng: exact[1], address: exact[2] || "", approx: false };
+  const approx = APPROX_COORDS[place.city];
+  if (approx) return { lat: approx[0], lng: approx[1], address: approx[2] || place.city, approx: true };
+  const centre = CITY_COORDS[place.city];
+  if (centre) return { lat: centre[0], lng: centre[1], address: place.city, approx: true };
+  return null;
+}

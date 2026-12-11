@@ -1,26 +1,37 @@
 /**
- * מפת ההמבורגרים — a Google map with a burger pin for every place BURGERS.IL filmed.
- *  - With a Maps JavaScript API key (data/maps-config.js) and coordinates (data/place-coords.js, from
- *    scripts/geocode-places.mjs): a real interactive map, one pin per place, info card per pin.
- *  - Without a key: the keyless Google embed, which shows one place at a time.
- * Side panel: cities, places, search, "קרוב אליי" (location is used in the browser only), random place.
+ * מפת ההמבורגרים — a Leaflet map (OpenStreetMap tiles, darkened in CSS; no API key) that mirrors the list.
+ *
+ * Two-way sync with app.js through window events:
+ *   in   burgers:filtered {items}  → one red pin per place among the filtered videos, then fitBounds
+ *   in   burgers:hover {id, on}    → the pin of that video's place lifts and bounces
+ *   in   burgers:locate {id}       → fly to that video's pin and open its card
+ *   out  burgers:reveal {id}       → app.js scrolls to (and highlights) the card in the list
+ *   out  burgers:open id           → app.js opens the video in the modal
+ * Coordinates: data/place-coords.js (Google Places) → data/place-coords-extra.js → city centre.
  */
-import { VIDEOS } from "./data/videos.js";
-import { GOOGLE_MAPS_KEY, GOOGLE_MAP_ID } from "./data/maps-config.js";
 import { PLACE_COORDS } from "./data/place-coords.js";
-import { CITY_COORDS, mapPlaces } from "./map-core.js";
+import { EXACT_COORDS, APPROX_COORDS } from "./data/place-coords-extra.js";
+import { mapPlaces, placeCoords } from "./map-core.js";
 
 const NEW_DAYS = 14;
+const ISRAEL_BOUNDS = [
+  [29.45, 34.2],
+  [33.35, 35.9]
+];
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
-const fmt = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
-const embedSrc = (query, zoom) => `https://maps.google.com/maps?q=${encodeURIComponent(query)}&hl=iw&z=${zoom}&output=embed`;
-const mapsLink = (query) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+const compact = new Intl.NumberFormat("he-IL", { notation: "compact", maximumFractionDigits: 1 });
+const mapsLink = (p) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.approx ? p.query : `${p.name} ${p.address || p.city}`)}`;
 const wazeLink = (p) =>
-  p.pos ? `https://waze.com/ul?ll=${p.pos.lat},${p.pos.lng}&navigate=yes` : `https://waze.com/ul?q=${encodeURIComponent(p.query)}&navigate=yes`;
+  p.approx
+    ? `https://waze.com/ul?q=${encodeURIComponent(p.query)}&navigate=yes`
+    : `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`;
 const isNewVideo = (v) => v.reel?.uploadDate && Date.now() - new Date(v.reel.uploadDate).getTime() < NEW_DAYS * 864e5;
+const inIsrael = (p) => p.lat > 29.3 && p.lat < 33.5 && p.lng > 34 && p.lng < 36;
 
-function distanceKm([lat1, lon1], [lat2, lon2]) {
+function distanceKm(lat1, lon1, lat2, lon2) {
   const rad = Math.PI / 180;
   const a =
     Math.sin(((lat2 - lat1) * rad) / 2) ** 2 +
@@ -28,364 +39,280 @@ function distanceKm([lat1, lon1], [lat2, lon2]) {
   return 12742 * Math.asin(Math.sqrt(a));
 }
 
-function loadGoogleMaps(key) {
-  if (window.google?.maps?.importLibrary) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    window.__burgerMapReady = resolve;
-    const s = document.createElement("script");
-    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&language=iw&region=IL&loading=async&callback=__burgerMapReady`;
-    s.async = true;
-    s.onerror = reject;
-    window.gm_authFailure = () => reject(new Error("Google Maps rejected the key"));
-    document.head.appendChild(s);
-  });
-}
-
 const section = document.getElementById("burger-map");
-if (section) init();
+if (section && window.L) init();
+else if (section) section.querySelector(".xmap-status").textContent = "המפה לא נטענה. נסו לרענן את הדף.";
 
 function init() {
-  // One place per "<name> <city>", with its videos (most viewed first) and coordinates when known.
-  const places = mapPlaces(VIDEOS).map((p) => {
-    p.videos.sort((a, b) => (b.reel?.views || 0) - (a.reel?.views || 0));
-    const c = PLACE_COORDS[p.query];
-    return Object.assign(p, {
-      pos: c ? { lat: c[0], lng: c[1] } : null,
-      address: c?.[2] || "",
-      views: p.videos.reduce((s, v) => s + (v.reel?.views || 0), 0),
-      isNew: p.videos.some(isNewVideo),
-      lead: p.videos[0]
-    });
+  const L = window.L;
+  const el = section.querySelector(".xmap");
+  const countEl = section.querySelector(".xmap-count");
+  const status = section.querySelector(".xmap-status");
+
+  const map = L.map(el, {
+    zoomControl: false,
+    attributionControl: true,
+    scrollWheelZoom: true,
+    worldCopyJump: true,
+    minZoom: 2,
+    tap: false
   });
-  const groups = new Map();
-  for (const p of places) {
-    if (!groups.has(p.city)) groups.set(p.city, { key: p.city, abroad: p.abroad, places: [] });
-    groups.get(p.city).places.push(p);
-  }
-  const all = [...groups.values()].sort((a, b) => b.places.length - a.places.length);
-  const pinned = places.filter((p) => p.pos).length;
+  if (el.offsetWidth) map.fitBounds(ISRAEL_BOUNDS);
+  else map.setView([31.6, 34.95], 7);
+  L.control.zoom({ position: "topleft", zoomInTitle: "התקרב", zoomOutTitle: "התרחק" }).addTo(map);
+  // OpenStreetMap tiles (Hebrew labels in Israel, no key), turned dark by a CSS filter on .xmap-tiles.
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    className: "xmap-tiles",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+  }).addTo(map);
+  map.attributionControl.setPrefix(false);
 
-  const frame = section.querySelector(".gmap-frame");
-  const cityList = section.querySelector(".gmap-cities");
-  const list = section.querySelector(".gmap-places");
-  const filterBtns = section.querySelectorAll("[data-scope]");
-  const searchBox = section.querySelector(".gmap-search");
-  const status = section.querySelector(".gmap-status");
-  let scope = "israel";
-  let gmap = null; // the interactive map, once loaded
+  const layer = L.layerGroup().addTo(map);
+  let places = [];
+  const placeOfVideo = new Map(); // video id → place
+  const markerOf = new Map(); // place query → marker
+  let meMarker = null;
 
-  section.querySelector(".map-count").textContent = `${all.length} ערים ומדינות · ${places.length} מקומות`;
+  /* ---------- pins ---------- */
 
-  /* ---------- the map itself: interactive (key) or embed (no key) ---------- */
-
-  const interactive = Boolean(GOOGLE_MAPS_KEY) && pinned > 0;
-  const markers = new Map(); // place → marker
-  let info = null;
-
-  function embedShow(query, zoom) {
-    const src = embedSrc(query, zoom);
-    if (frame.dataset.src !== src) {
-      frame.dataset.src = src;
-      frame.src = src;
-    }
-  }
-
-  async function startInteractive() {
-    await loadGoogleMaps(GOOGLE_MAPS_KEY);
-    const { Map: GMap, InfoWindow } = await google.maps.importLibrary("maps");
-    const { AdvancedMarkerElement } = await google.maps.importLibrary("marker");
-    const canvas = document.createElement("div");
-    canvas.className = "gmap-frame gmap-canvas";
-    frame.replaceWith(canvas);
-    // A key that Google refuses (wrong site, API not enabled…) → back to the embed instead of an error box.
-    window.gm_authFailure = () => {
-      console.warn("Burger map: Google rejected the API key, using the embed");
-      canvas.replaceWith(frame);
-      gmap = null;
-      markers.clear();
-      selectCity(cityList.querySelector(".gmap-city.is-active")?.dataset.city || all.find((g) => !g.abroad)?.key);
-    };
-    gmap = new GMap(canvas, {
-      center: { lat: 31.9, lng: 34.9 },
-      zoom: 8,
-      mapId: GOOGLE_MAP_ID,
-      gestureHandling: "cooperative",
-      streetViewControl: false,
-      mapTypeControl: false,
-      fullscreenControl: true
+  function pinIcon(p) {
+    const n = p.videos.length;
+    return L.divIcon({
+      className: "xpin-wrap",
+      iconSize: [34, 44],
+      iconAnchor: [17, 42],
+      popupAnchor: [0, -38],
+      html: `<span class="xpin${p.approx ? " is-approx" : ""}${p.isNew ? " is-new" : ""}" data-q="${esc(p.query)}">
+        <svg viewBox="0 0 34 44" aria-hidden="true"><path class="xpin-body" d="M17 1.5C8.4 1.5 1.5 8.3 1.5 16.8c0 11.3 13 24.3 14.2 25.5a1.8 1.8 0 0 0 2.6 0C19.5 41.1 32.5 28.1 32.5 16.8 32.5 8.3 25.6 1.5 17 1.5Z"/><circle class="xpin-dot" cx="17" cy="16.5" r="6"/></svg>
+        ${n > 1 ? `<b class="xpin-n">${n}</b>` : ""}
+      </span>`
     });
-    info = new InfoWindow({ maxWidth: 300 });
-    for (const p of places) {
-      if (!p.pos) continue;
-      const pin = document.createElement("button");
-      pin.type = "button";
-      pin.className = `gpin${p.isNew ? " is-new" : ""}`;
-      pin.innerHTML = `<span class="gpin-face">🍔</span>${p.videos.length > 1 ? `<b>${p.videos.length}</b>` : ""}<span class="gpin-label">${esc(p.name)}</span>`;
-      const marker = new AdvancedMarkerElement({ map: gmap, position: p.pos, content: pin, title: p.name, zIndex: Math.round(Math.log10(p.views + 10) * 10) });
-      pin.addEventListener("click", (e) => {
-        e.stopPropagation();
-        openInfo(p);
+  }
+
+  function buildPlaces(items) {
+    const found = mapPlaces(items).map((p) => {
+      const at = placeCoords(p, { PLACE_COORDS, EXACT_COORDS, APPROX_COORDS });
+      if (!at) return null;
+      p.videos.sort((a, b) => (b.reel?.views || 0) - (a.reel?.views || 0));
+      const cats = new Map();
+      p.videos.forEach((v) => (v.categories || []).forEach((c) => cats.set(c, (cats.get(c) || 0) + 1)));
+      return Object.assign(p, at, {
+        views: p.videos.reduce((s, v) => s + (v.reel?.views || 0), 0),
+        isNew: p.videos.some(isNewVideo),
+        lead: p.videos[0],
+        region: p.videos[0].regionLabel,
+        tags: [...cats.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => c)
       });
-      markers.set(p, marker);
-    }
-    applyScope();
-  }
-
-  function infoCard(p) {
-    const el = document.createElement("div");
-    el.className = "gmap-info";
-    el.dir = "rtl";
-    el.innerHTML = `
-      ${p.lead.reel?.poster ? `<img src="${esc(p.lead.reel.poster)}" alt="" />` : ""}
-      <strong>${esc(p.name)}</strong>
-      <small>${esc(p.address || p.city)}${p.views ? ` · 👁️ ${fmt(p.views)}` : ""}${p.isNew ? ' · <em class="gmap-new">חדש!</em>' : ""}</small>
-      <ul>${p.videos
-        .slice(0, 4)
-        .map((v) => `<li><button type="button" data-open="${esc(v.id)}">▶ ${esc(v.name)}</button></li>`)
-        .join("")}</ul>
-      <span class="gmap-info-actions">
-        <a href="${esc(wazeLink(p))}" target="_blank" rel="noopener noreferrer">Waze ↗</a>
-        <a href="${esc(mapsLink(p.address ? `${p.name} ${p.address}` : p.query))}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>
-      </span>`;
-    el.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-open]");
-      if (b) dispatchEvent(new CustomEvent("burgers:open", { detail: b.dataset.open }));
     });
-    return el;
-  }
-
-  function openInfo(p) {
-    const marker = markers.get(p);
-    if (!marker) return;
-    info.setContent(infoCard(p));
-    info.open({ map: gmap, anchor: marker });
-    list.querySelectorAll(".gmap-place").forEach((b) => b.classList.toggle("is-active", b.dataset.query === p.query));
-  }
-
-  function fit(points, maxZoom = 15) {
-    if (!points.length) return;
-    const b = new google.maps.LatLngBounds();
-    points.forEach((pt) => b.extend(pt));
-    gmap.fitBounds(b, 50);
-    google.maps.event.addListenerOnce(gmap, "idle", () => {
-      if (gmap.getZoom() > maxZoom) gmap.setZoom(maxZoom);
-    });
-  }
-
-  function applyScope() {
-    if (!gmap) return;
-    for (const [p, m] of markers) m.map = p.abroad === (scope === "abroad") ? gmap : null;
-  }
-
-  function showCity(g) {
-    if (gmap) {
-      for (const [p, m] of markers) m.content.classList.toggle("is-city", p.city === g.key);
-      const pts = g.places.filter((p) => p.pos).map((p) => p.pos);
-      if (pts.length) fit(pts, 14);
-      else if (CITY_COORDS[g.key]) {
-        gmap.setCenter({ lat: CITY_COORDS[g.key][0], lng: CITY_COORDS[g.key][1] });
-        gmap.setZoom(12);
+    const list = found.filter(Boolean);
+    // Approximate pins share a city centre: fan them out on a small spiral so each stays clickable.
+    const seen = new Map();
+    for (const p of list) {
+      const k = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
+      const i = seen.get(k) || 0;
+      seen.set(k, i + 1);
+      if (i) {
+        const r = 0.012 * Math.sqrt(i) * (p.approx && !inIsrael(p) ? 12 : 1);
+        p.lat += r * Math.cos(i * 2.4);
+        p.lng += r * Math.sin(i * 2.4);
       }
-      info?.close();
-    } else {
-      embedShow(g.abroad ? g.key : `${g.key}, ישראל`, g.abroad && /^(?:ארה״ב|קנדה|צרפת|איטליה|אוסטריה|פולין|רומניה|בולגריה|תאילנד)$/.test(g.key) ? 5 : 12);
     }
+    return list;
   }
 
-  function showPlace(p) {
-    if (gmap && p.pos) {
-      gmap.panTo(p.pos);
-      if (gmap.getZoom() < 15) gmap.setZoom(15);
-      openInfo(p);
-    } else if (gmap) {
-      info?.close();
-      status.innerHTML = `ל״${esc(p.name)}״ אין נקודה מדויקת במפה · <a href="${esc(mapsLink(p.query))}" target="_blank" rel="noopener noreferrer">חיפוש ב-Google Maps ↗</a>`;
-    } else {
-      embedShow(p.query, 16);
+  function popupHtml(p) {
+    const v = p.lead;
+    return `<article class="xpop-card" dir="rtl">
+      <div class="xpop-media">
+        ${v.reel?.poster ? `<img src="${esc(v.reel.poster)}" alt="" loading="lazy" />` : '<span class="xpop-ph">🍔</span>'}
+        ${p.isNew ? '<span class="xpop-new">חדש</span>' : ""}
+      </div>
+      <div class="xpop-body">
+        <h3 class="xpop-title">${esc(p.name)}</h3>
+        <p class="xpop-addr">${p.approx ? "📍 מיקום משוער · " : "📍 "}${esc(p.address || p.city)}</p>
+        <div class="xpop-pills">
+          <span class="pill pill--city">${esc(p.city)}</span>
+          ${p.region ? `<span class="pill">${esc(p.region)}</span>` : ""}
+          ${p.tags.map((t) => `<span class="pill pill--tag">${esc(t)}</span>`).join("")}
+        </div>
+        <p class="xpop-meta">${p.videos.length > 1 ? `${p.videos.length} סרטונים` : "סרטון אחד"}${
+          p.views ? ` · ▶ ${compact.format(p.views)} צפיות` : ""
+        }</p>
+        <div class="xpop-actions">
+          <button type="button" class="xbtn xbtn--primary" data-open="${esc(v.id)}">▶ צפו בטיזר</button>
+          <button type="button" class="xbtn" data-reveal="${esc(v.id)}">☰ הצג ברשימה</button>
+        </div>
+        <div class="xpop-links">
+          <a href="${esc(wazeLink(p))}" target="_blank" rel="noopener noreferrer">Waze ↗</a>
+          <a href="${esc(mapsLink(p))}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function draw(items, filtersActive) {
+    map.closePopup();
+    layer.clearLayers();
+    markerOf.clear();
+    placeOfVideo.clear();
+    places = buildPlaces(items);
+    for (const p of places) {
+      p.videos.forEach((v) => placeOfVideo.set(v.id, p));
+      const m = L.marker([p.lat, p.lng], {
+        icon: pinIcon(p),
+        title: p.name,
+        alt: p.name,
+        riseOnHover: true,
+        zIndexOffset: Math.round(Math.log10(p.views + 10) * 10) - (p.approx ? 200 : 0)
+      });
+      m.bindPopup(() => popupHtml(p), { className: "xpop", maxWidth: 300, minWidth: 260, autoPanPadding: [24, 24], closeButton: true });
+      m.on("click", () => highlightCard(p));
+      m.addTo(layer);
+      markerOf.set(p.query, m);
     }
-    list.querySelectorAll(".gmap-place").forEach((b) => b.classList.toggle("is-active", b.dataset.query === p.query));
+    const pinned = items.filter((v) => placeOfVideo.has(v.id)).length;
+    const approx = places.filter((p) => p.approx).length;
+    countEl.textContent = places.length
+      ? `${places.length} מקומות על המפה · ${pinned} מתוך ${items.length} סרטונים`
+      : "אין מקומות על המפה לסינון הזה";
+    status.textContent = approx ? `${approx} נעצים חלולים מסמנים מיקום משוער (עיר או מדינה)` : "";
+    frame(filtersActive);
   }
 
-  function showScopeOverview() {
-    if (gmap) {
-      info?.close();
-      const pts = places.filter((p) => p.pos && p.abroad === (scope === "abroad")).map((p) => p.pos);
-      fit(pts, 12);
-    } else {
-      embedShow(scope === "israel" ? "ישראל" : "Europe", scope === "israel" ? 7 : 3);
-    }
-  }
-
-  /* ---------- side panel ---------- */
-
-  const byQuery = new Map(places.map((p) => [p.query, p]));
-
-  function setScope(next) {
-    scope = next;
-    filterBtns.forEach((b) => b.classList.toggle("is-active", b.dataset.scope === next));
-    renderCities();
-    applyScope();
-  }
-
-  function renderCities() {
-    cityList.innerHTML = all
-      .filter((g) => (scope === "israel" ? !g.abroad : g.abroad))
-      .map(
-        (g) =>
-          `<button type="button" class="gmap-city" data-city="${esc(g.key)}">${esc(g.key)} <b>${g.places.length}</b>${
-            g.places.some((p) => p.isNew) ? '<i class="gmap-new-dot" title="סרטון חדש"></i>' : ""
-          }</button>`
-      )
-      .join("");
-  }
-
-  function placeItem(p) {
-    return `<li>
-      <button type="button" class="gmap-place" data-query="${esc(p.query)}">
-        ${p.lead.reel?.poster ? `<img src="${esc(p.lead.reel.poster)}" alt="" loading="lazy" />` : "<span>📍</span>"}
-        <span class="gmap-place-text"><strong>${esc(p.name)}</strong><small>${esc(p.city)}${p.views ? ` · 👁️ ${fmt(p.views)}` : ""}${
-          p.videos.length > 1 ? ` · ${p.videos.length} סרטונים` : ""
-        }</small></span>
-        ${p.isNew ? '<em class="gmap-new">חדש!</em>' : ""}
-      </button>
-      <span class="gmap-actions">
-        <button type="button" data-open="${esc(p.lead.id)}">▶ טיזר</button>
-        <a href="${esc(wazeLink(p))}" target="_blank" rel="noopener noreferrer">Waze ↗</a>
-        <a href="${esc(mapsLink(p.query))}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>
-      </span>
-    </li>`;
-  }
-
-  function selectCity(key, note = "") {
-    const g = groups.get(key);
-    if (!g) return;
-    if (g.abroad !== (scope === "abroad")) setScope(g.abroad ? "abroad" : "israel");
-    cityList.querySelectorAll(".gmap-city").forEach((b) => b.classList.toggle("is-active", b.dataset.city === key));
-    showCity(g);
-    const top = [...g.places].sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.views - a.views);
-    list.innerHTML = `
-      <p class="gmap-places-title"><strong>${esc(key)}</strong> · ${top.length} מקומות ${note}</p>
-      <ul>${top.slice(0, 30).map(placeItem).join("")}</ul>
-      ${top.length > 30 ? `<button type="button" class="map-all" data-search="${esc(key)}">לכל הסרטונים ב${esc(key)} ←</button>` : ""}`;
-  }
-
-  function focusPlace(p, note) {
-    selectCity(p.city, note);
-    showPlace(p);
-  }
-
-  filterBtns.forEach((btn) =>
-    btn.addEventListener("click", () => {
-      setScope(btn.dataset.scope);
-      showScopeOverview();
-      list.innerHTML = "";
-      status.textContent = "";
-    })
-  );
-
-  cityList.addEventListener("click", (e) => {
-    const b = e.target.closest(".gmap-city");
-    if (b) selectCity(b.dataset.city);
-  });
-
-  list.addEventListener("click", (e) => {
-    const place = e.target.closest(".gmap-place");
-    if (place) {
-      const p = byQuery.get(place.dataset.query);
-      if (p) showPlace(p);
+  /** Frame the pins: everything when a filter is on, otherwise Israel (most places are here). */
+  let lastFiltersActive = false;
+  let frameWhenVisible = false;
+  function frame(filtersActive) {
+    lastFiltersActive = filtersActive;
+    // Hidden (the phone list view): Leaflet cannot measure a 0×0 map, so frame it once it shows.
+    if (!el.offsetWidth || !el.offsetHeight) {
+      frameWhenVisible = true;
       return;
     }
+    if (!places.length) return;
+    map.invalidateSize({ pan: false });
+    const local = places.filter(inIsrael);
+    const pts = (filtersActive || !local.length ? places : local).map((p) => [p.lat, p.lng]);
+    const opts = { padding: [36, 36], maxZoom: 15, animate: !reducedMotion, duration: 0.6 };
+    if (pts.length === 1) map.flyTo(pts[0], 15, { animate: !reducedMotion, duration: 0.6 });
+    else map.flyToBounds(L.latLngBounds(pts), opts);
+  }
+
+  function pinEl(p) {
+    return markerOf.get(p.query)?.getElement()?.querySelector(".xpin");
+  }
+
+  function highlightCard(p) {
+    dispatchEvent(new CustomEvent("burgers:pin", { detail: { ids: p.videos.map((v) => v.id) } }));
+  }
+
+  /* ---------- events from the list ---------- */
+
+  addEventListener("burgers:filtered", (e) => draw(e.detail.items, e.detail.filtersActive));
+  if (window.__burgersFiltered) draw(window.__burgersFiltered.items, window.__burgersFiltered.filtersActive);
+
+  addEventListener("burgers:hover", (e) => {
+    const p = placeOfVideo.get(e.detail.id);
+    const pin = p && pinEl(p);
+    if (!pin) return;
+    pin.classList.toggle("is-hot", e.detail.on);
+    markerOf.get(p.query).setZIndexOffset(e.detail.on ? 10000 : 0);
+  });
+
+  addEventListener("burgers:locate", (e) => {
+    const p = placeOfVideo.get(e.detail.id);
+    if (!p) {
+      status.textContent = "לסרטון הזה אין מקום מזוהה על המפה";
+      return;
+    }
+    map.invalidateSize({ pan: false }); // the map may have just been revealed (phone view toggle)
+    const m = markerOf.get(p.query);
+    const land = () => {
+      m.openPopup();
+      const pin = pinEl(p);
+      if (pin) {
+        pin.classList.remove("is-bounce");
+        void pin.offsetWidth;
+        pin.classList.add("is-bounce");
+      }
+    };
+    const zoom = Math.max(map.getZoom(), p.approx ? 6 : 15);
+    if (map.getZoom() === zoom && map.getBounds().pad(-0.2).contains([p.lat, p.lng])) return land();
+    map.once("moveend", land);
+    map.flyTo([p.lat, p.lng], zoom, { animate: !reducedMotion, duration: 0.7 });
+  });
+
+  // When the map's container changes size (mobile toggle, layout switch) Leaflet must re-measure.
+  new ResizeObserver(() => {
+    if (!el.offsetWidth || !el.offsetHeight) return;
+    map.invalidateSize({ pan: false });
+    if (frameWhenVisible) {
+      frameWhenVisible = false;
+      frame(lastFiltersActive);
+    }
+  }).observe(el);
+
+  /* ---------- popup actions ---------- */
+
+  el.addEventListener("click", (e) => {
     const open = e.target.closest("[data-open]");
     if (open) dispatchEvent(new CustomEvent("burgers:open", { detail: open.dataset.open }));
-    const more = e.target.closest("[data-search]");
-    if (more) dispatchEvent(new CustomEvent("burgers:search", { detail: more.dataset.search }));
-  });
-
-  let searchTimer;
-  searchBox.addEventListener("input", () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      const q = searchBox.value.trim();
-      if (q.length < 2) return;
-      const city = all.find((g) => g.key === q || g.key.startsWith(q));
-      if (city) {
-        selectCity(city.key);
-        status.textContent = "";
-        return;
-      }
-      const hits = places.filter((p) => p.name.includes(q) || p.videos.some((v) => v.name.includes(q))).slice(0, 20);
-      if (!hits.length) {
-        status.textContent = `לא נמצא מקום בשם ״${q}״ במפה`;
-        return;
-      }
-      status.textContent = `${hits.length} מקומות תואמים`;
-      list.innerHTML = `<p class="gmap-places-title">תוצאות עבור <strong>${esc(q)}</strong></p><ul>${hits.map(placeItem).join("")}</ul>`;
-      if (gmap && hits.filter((p) => p.pos).length > 1) fit(hits.filter((p) => p.pos).map((p) => p.pos), 15);
-      else showPlace(hits[0]);
-    }, 250);
-  });
-
-  section.querySelector(".gmap-random").addEventListener("click", () => {
-    const pool = places.filter((p) => p.abroad === (scope === "abroad"));
-    const p = pool[Math.floor(Math.random() * pool.length)];
-    if (p) {
-      focusPlace(p, "· 🎲 הוגרל");
-      status.textContent = `🎲 יצא: ${p.name}`;
+    const reveal = e.target.closest("[data-reveal]");
+    if (reveal) {
+      map.closePopup();
+      dispatchEvent(new CustomEvent("burgers:reveal", { detail: { id: reveal.dataset.reveal } }));
     }
   });
 
-  section.querySelector(".gmap-near").addEventListener("click", () => {
+  /* ---------- tools ---------- */
+
+  section.querySelector(".xmap-fit").addEventListener("click", () => frame(true));
+
+  section.querySelector(".xmap-random").addEventListener("click", () => {
+    if (!places.length) return;
+    const p = places[Math.floor(Math.random() * places.length)];
+    status.textContent = `🎲 יצא: ${p.name}, ${p.city}`;
+    dispatchEvent(new CustomEvent("burgers:locate", { detail: { id: p.lead.id } }));
+  });
+
+  section.querySelector(".xmap-near").addEventListener("click", () => {
     if (!navigator.geolocation) {
       status.textContent = "הדפדפן לא תומך באיתור מיקום";
       return;
     }
-    status.textContent = "מאתר את המיקום שלכם… (המיקום לא נשלח לשום מקום)";
+    status.textContent = "מאתר את המיקום שלכם… (המיקום נשאר בדפדפן)";
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        const me = [coords.latitude, coords.longitude];
         const near = places
-          .map((p) => ({ p, at: p.pos ? [p.pos.lat, p.pos.lng] : CITY_COORDS[p.city] }))
-          .filter((x) => x.at)
-          .map((x) => ({ ...x, km: distanceKm(me, x.at) }))
+          .filter((p) => !p.approx)
+          .map((p) => ({ p, km: distanceKm(coords.latitude, coords.longitude, p.lat, p.lng) }))
           .sort((a, b) => a.km - b.km);
-        if (!near.length) return;
-        const [{ p, km }] = near;
-        if (gmap) {
-          setScope(p.abroad ? "abroad" : "israel");
-          const close = near.slice(0, 6).filter((x) => x.p.pos);
-          fit([{ lat: me[0], lng: me[1] }, ...close.map((x) => x.p.pos)], 15);
-          list.innerHTML = `<p class="gmap-places-title">📍 הכי קרובים אליכם</p><ul>${near
-            .slice(0, 8)
-            .map((x) => placeItem(x.p).replace("</small>", ` · ${x.km < 1 ? "פחות מק״מ" : `${Math.round(x.km)} ק״מ`}</small>`))
-            .join("")}</ul>`;
-        } else {
-          selectCity(p.city, `· 📍 כ-${Math.max(1, Math.round(km))} ק״מ מכם`);
+        if (!near.length) {
+          status.textContent = "אין מקומות מדויקים על המפה לסינון הזה";
+          return;
         }
-        status.textContent = `הכי קרוב אליכם: ${p.name}, ${p.city} (${Math.max(1, Math.round(km))} ק״מ)`;
+        meMarker?.remove();
+        meMarker = L.circleMarker([coords.latitude, coords.longitude], {
+          radius: 8,
+          color: "#fff",
+          weight: 3,
+          fillColor: "#3b82f6",
+          fillOpacity: 1
+        }).addTo(map);
+        const close = near.slice(0, 5);
+        map.flyToBounds(L.latLngBounds([[coords.latitude, coords.longitude], ...close.map((x) => [x.p.lat, x.p.lng])]), {
+          padding: [40, 40],
+          maxZoom: 15,
+          animate: !reducedMotion
+        });
+        const { p, km } = near[0];
+        status.textContent = `הכי קרוב אליכם: ${p.name}, ${p.city} (${km < 1 ? "פחות מק״מ" : `${Math.round(km)} ק״מ`})`;
       },
       () => {
-        status.textContent = "לא התקבלה הרשאה למיקום. אפשר לבחור עיר מהרשימה 🙂";
+        status.textContent = "לא התקבלה הרשאה למיקום. אפשר לבחור אזור או עיר בסינון 🙂";
       },
       { timeout: 10000, maximumAge: 600000 }
     );
   });
-
-  renderCities();
-  // Load Google only when the section comes near the screen.
-  new IntersectionObserver(
-    async (entries, obs) => {
-      if (!entries.some((en) => en.isIntersecting)) return;
-      obs.disconnect();
-      if (interactive) {
-        try {
-          await startInteractive();
-        } catch (err) {
-          console.warn("Burger map: falling back to the embed —", err.message);
-          gmap = null;
-        }
-      }
-      selectCity(all.find((g) => !g.abroad)?.key);
-    },
-    { rootMargin: "300px 0px" }
-  ).observe(section);
 }
