@@ -87,6 +87,10 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new Chrome());
 
         NewReelWorker.schedule(this);
+        // Debug builds only: `adb shell am start ... --ez check_now true` runs the new-reel check at once.
+        if (BuildConfig.DEBUG && getIntent().getBooleanExtra("check_now", false)) {
+            androidx.work.WorkManager.getInstance(this).enqueue(androidx.work.OneTimeWorkRequest.from(NewReelWorker.class));
+        }
         askForNotifications();
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
