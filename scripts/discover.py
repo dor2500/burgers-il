@@ -44,7 +44,8 @@ def take(posts, n):
     for post in itertools.islice(posts, n):
         if post.is_video and post.shortcode not in known and post.shortcode not in found:
             views = post.video_view_count if post.video_view_count else None
-            path = "reel" if post.typename == "GraphVideo" or post.product_type == "clips" else "p"
+            # (instaloader 4.16 has no Post.product_type: reading it crashed the scan at the first non-GraphVideo)
+            path = "reel" if post.typename in ("GraphVideo", "XDTGraphVideo") or getattr(post, "product_type", "") == "clips" else "p"
             found[post.shortcode] = (views, f"https://www.instagram.com/{path}/{post.shortcode}/")
 
 
@@ -52,8 +53,13 @@ try:
     take(profile.get_posts(), limit)
 except Exception as err:  # noqa: BLE001 — report and keep whatever was collected
     print(f"posts: {err}", file=sys.stderr)
-# (The Reels-tab listing needs a login; reels that skip the main grid are usually trial re-posts of
-# videos already on the site anyway, and build-catalog.mjs skips those by their speech.)
+# Reels-tab-only and trial reels never reach the grid. Try the Reels tab too (Instagram often refuses it
+# without a login — then scripts/add-reels.sh adds such reels by code). Re-posts of videos already on the
+# site are skipped later by build-catalog.mjs, by their speech.
+try:
+    take(profile.get_reels(), limit)
+except Exception as err:  # noqa: BLE001
+    print(f"reels: {err}", file=sys.stderr)
 
 (src / "views.json").write_text(json.dumps({code: v for code, (v, _) in found.items()}), encoding="utf-8")
 (src / "todo.tsv").write_text("".join(f"ig_{code}\t{url}\n" for code, (_, url) in found.items()), encoding="utf-8")

@@ -5,7 +5,9 @@
  *    places without a known address. The map draws these as hollow "approximate location" pins.
  */
 export const EXACT_COORDS = {
-  "2guys באיסלנד איסלנד": [64.130512, -21.861165, "Gnoðarvogur 46, Reykjavík, Iceland"]
+  "2guys באיסלנד איסלנד": [64.130512, -21.861165, "Gnoðarvogur 46, Reykjavík, Iceland"],
+  // Address from the reel's caption, located with OpenStreetMap
+  "ווסט בורגר אור יהודה": [32.021737, 34.865365, "חטיבת אלכסנדרוני 1, אור יהודה"]
 };
 
 /** cityKey(city) → [lat, lng, label] */

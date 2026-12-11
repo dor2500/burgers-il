@@ -860,14 +860,48 @@ function publishFiltered(items) {
   dispatchEvent(new CustomEvent("burgers:filtered", { detail: window.__burgersFiltered }));
 }
 
+/** Stat numbers roll from their old value to the new one. */
+function countTo(el, to) {
+  const from = Number(el.textContent) || 0;
+  if (reducedMotion || from === to) {
+    el.textContent = String(to);
+    return;
+  }
+  const start = performance.now();
+  const dur = Math.min(700, 250 + Math.abs(to - from) * 2);
+  cancelAnimationFrame(el.__count);
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / dur);
+    el.textContent = String(Math.round(from + (to - from) * (1 - (1 - t) ** 3)));
+    if (t < 1) el.__count = requestAnimationFrame(step);
+  };
+  el.__count = requestAnimationFrame(step);
+  el.classList.remove("is-ticking");
+  void el.offsetWidth;
+  el.classList.add("is-ticking");
+}
+
+let booted = false;
+
+/**
+ * Re-render the list. A filter change (not typing in search) cross-fades the results with the View
+ * Transitions API where the browser has it.
+ */
 function render() {
+  const animate =
+    booted && !reducedMotion && document.startViewTransition && document.activeElement !== els.searchInput;
+  if (animate) document.startViewTransition(renderNow);
+  else renderNow();
+}
+
+function renderNow() {
   const filtered = getFilteredRestaurants();
   publishFiltered(filtered);
   updateFiltersDot();
 
-  els.totalCount.textContent = String(RESTAURANTS.length);
-  els.filteredCount.textContent = String(filtered.length);
-  els.episodeCount.textContent = String(RESTAURANTS.filter((r) => r.reel?.teaser).length);
+  countTo(els.totalCount, RESTAURANTS.length);
+  countTo(els.filteredCount, filtered.length);
+  countTo(els.episodeCount, RESTAURANTS.filter((r) => r.reel?.teaser).length);
   els.favoritesCount.textContent = String(state.favorites.size);
   els.subfilterBar.hidden = state.region !== "usa-canada";
 
@@ -1517,6 +1551,7 @@ fillAboutStats();
 readUrl();
 initEmberParticles();
 render();
+booted = true;
 renderPopular();
 renderBurgerOfTheDay();
 

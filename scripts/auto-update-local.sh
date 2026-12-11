@@ -22,25 +22,9 @@ case "$n" in ''|*[!0-9]*) log "discovery failed"; exit 1;; esac
 log "new videos: $n"
 [ "$n" -eq 0 ] && exit 0
 
-# Merge the new codes into the full working set, then run the usual pipeline (each step skips done work).
-node -e '
-const fs = require("fs");
-const [all, add] = process.argv.slice(1);
-const v = JSON.parse(fs.readFileSync(all, "utf8"));
-Object.assign(v, JSON.parse(fs.readFileSync(add, "utf8")));
-fs.writeFileSync(all, JSON.stringify(v));
-' "$IG/views.json" "$RUN/views.json"
-(cd "$IG" && bash "$REPO/scripts/fetch-reels.sh" "$RUN/todo.tsv")
-"$PY" scripts/transcribe.py "$IG"
-node scripts/build-catalog.mjs "$IG" --jobs=8       # names.json for the cut points
-"$PY" scripts/cutpoints.py "$IG"
-"$PY" scripts/scene_cuts.py "$IG"
-cut -f1 "$RUN/todo.tsv" | while read -r key; do rm -f "media/teasers/${key#ig_}.mp4"; done
-node scripts/build-catalog.mjs "$IG" --jobs=8
-node scripts/geocode-places.mjs || true            # map pins for new places
-node scripts/check.mjs
+bash scripts/process-run.sh "$RUN"
 
-git add -A data media
+git add -A data media index.html
 if git diff --cached --quiet; then log "nothing changed"; exit 0; fi
 git commit -q -m "Auto-update: $n new video(s) from @burgers.il"
 git push -q

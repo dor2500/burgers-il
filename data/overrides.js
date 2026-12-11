@@ -729,9 +729,20 @@ export const OVERRIDES = {
   "Dge3V0cxKX_": ["טאגוס — התפריט החדש", "אשקלון", "ks"],
   "DgXwyOyOQPQ": ["כל הטעמים של לייז ברוסמן", "בת ים", "nr"],
   "DgXJApmxWEf": ["הנדרסון בורגר", "אור יהודה", "k"],
-  "DgHsPwzR4aM": ["ווסט בורגר", "", "k"],
+  "DgHsPwzR4aM": ["ווסט בורגר", "אור יהודה", "k"],
   "DgSoou4RXU3": ["אורן משי — דירוג הסופגניות", "", "nr"],
   "DgRvef6BvQr": ["סופגניות רולדין — הסרטון המלא", "", "nr"]
+,
+  "DgzdOLyI9n8": ["פסע מגירעון קלורי 😅", "", "n"],
+  "Dgw49WPx-WZ": ["אגאדיר — ארוחת סטייק & צ׳יפס", "", "n"],
+  "Dgu3_BTxfEm": ["רוסמן — כל הטעמים של זמי", "בת ים", "nr"],
+  "DguJ7RPRnQu": ["ההמבורגר הכי טוב במונקו", "מונקו", ""],
+  "DgrvTvOx8iq": ["תחרות המבורגר השנה 2026 — ההצבעה נפתחת ב-13/12", "", ""],
+  "DgpKktXxXBz": ["5 הסופגניות הכי טובות של חנוכה", "", "nr"],
+  "DgpKnhuRtK0": ["מילקי וביסקוטי — דירוג הסופגניות", "", "nr"],
+  "DgmlygeR0kA": ["Port19 — הסניף החדש", "כפר סבא", ""],
+  "Dgj6FEgRZfl": ["שמו — ביקורת כנה על הסופגניות", "קריית ביאליק", "nr"],
+  "DgkqKkDRf0R": ["גולדה — דירוג קולקציית הסופגניות", "קריית ביאליק", "nr"]
 };
 
 /**
@@ -749,5 +760,10 @@ export const HIDDEN = {
   "DfFv3B-hO6-": "De_mADaxVz1",
   "DgR-gjIxIPs": "DfzlXGYRa-9",
   "DgR-pXRxWRs": "Df121pxOjqV",
-  "DgR-4cDxeqm": "DgFHaYgRzTK"
+  "DgR-4cDxeqm": "DgFHaYgRzTK",
+  // Reels-tab-only trial re-posts ("אם אתם רואים את הסרטון זה סימן שאתם לא עוקבים"), 2026-12-02/06
+  Dgme473xC2U: "DgHsPwzR4aM",
+  DgnmM3TR_fW: "DgSoou4RXU3",
+  DgnlwcWRvmD: "Dgj6FEgRZfl",
+  Dgnlz4VxKSG: "DgkqKkDRf0R"
 };

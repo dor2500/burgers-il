@@ -171,6 +171,7 @@ function init() {
       m.addTo(layer);
       markerOf.set(p.query, m);
     }
+    dropPins();
     const pinned = items.filter((v) => placeOfVideo.has(v.id)).length;
     const approx = places.filter((p) => p.approx).length;
     countEl.textContent = places.length
@@ -178,6 +179,27 @@ function init() {
       : "אין מקומות על המפה לסינון הזה";
     status.textContent = approx ? `${approx} נעצים חלולים מסמנים מיקום משוער (עיר או מדינה)` : "";
     frame(filtersActive);
+  }
+
+  /** Pins rain onto the map after a filter change, north to south, a few milliseconds apart. */
+  function dropPins() {
+    if (reducedMotion) return;
+    const order = [...places].sort((a, b) => b.lat - a.lat);
+    order.forEach((p, i) => {
+      const pin = pinEl(p);
+      if (!pin) return;
+      pin.style.setProperty("--d", `${Math.min(i * 14, 700)}ms`);
+      pin.classList.remove("is-in");
+      void pin.offsetWidth;
+      pin.classList.add("is-in");
+      // Clear it afterwards, or it would override the hover bounce (both set \`animation\`).
+      const done = (e) => {
+        if (e.animationName !== "pin-in") return;
+        pin.classList.remove("is-in");
+        pin.removeEventListener("animationend", done);
+      };
+      pin.addEventListener("animationend", done);
+    });
   }
 
   /** Frame the pins: everything when a filter is on, otherwise Israel (most places are here). */

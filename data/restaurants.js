@@ -282,8 +282,8 @@ export const RESTAURANTS = [
     "id": "center-9",
     "name": "״מטילדה בר״",
     "city": "אשדוד",
-    "regionId": "center",
-    "regionLabel": "ת״א והמרכז",
+    "regionId": "south",
+    "regionLabel": "באר שבע והדרום",
     "reelUrl": "https://www.instagram.com/reel/DEc_LkYMBQv/?igsh=OHVxdmxudzBscnk2",
     "categories": [
       "בורגר קלאסי"

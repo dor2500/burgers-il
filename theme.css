@@ -911,3 +911,230 @@ html {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   Effects
+   ========================================================================== */
+
+/* Rotating ember edge on card hover (an animatable angle drives a conic gradient). */
+@property --spin {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.restaurant-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--spin),
+    transparent 0deg,
+    rgba(249, 115, 22, 0.95) 60deg,
+    rgba(239, 68, 68, 0.95) 110deg,
+    transparent 170deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s var(--ease-out);
+}
+
+@media (hover: hover) {
+  .restaurant-card:hover::after {
+    opacity: 1;
+    animation: spin-edge 2.6s linear infinite;
+  }
+}
+
+@keyframes spin-edge {
+  to {
+    --spin: 360deg;
+  }
+}
+
+/* A light sweep across the logo every few seconds. */
+.brand-name {
+  background-image: linear-gradient(
+    100deg,
+    #fffbeb 0%,
+    var(--ember) 40%,
+    #fff7ed 48%,
+    var(--ember) 56%,
+    var(--burger-red) 100%
+  );
+  background-size: 250% 100%;
+  animation: logo-sheen 6s var(--ease-out) infinite;
+}
+
+@keyframes logo-sheen {
+  0%,
+  55% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -50% 0;
+  }
+}
+
+/* Stat numbers pop as they count. */
+.stat-value.is-ticking {
+  animation: tick-pop 0.5s var(--ease-out);
+}
+
+@keyframes tick-pop {
+  40% {
+    transform: scale(1.14);
+    color: var(--ember-soft);
+  }
+}
+
+/* Active filter chips breathe. */
+.region-tab.is-active,
+.cat-filter-chip.is-active {
+  animation: chip-glow 2.8s ease-in-out infinite;
+}
+
+@keyframes chip-glow {
+  50% {
+    box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.35), 0 8px 26px -8px rgba(239, 68, 68, 0.75);
+  }
+}
+
+/* Pins drop onto the map after every filter change. */
+.xpin.is-in {
+  animation: pin-in 0.55s var(--ease-out) both;
+  animation-delay: var(--d, 0ms);
+}
+
+@keyframes pin-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-34px) scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(0) scale(1.08, 0.9);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* New places send out a radar ping. */
+.xpin.is-new::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 30px;
+  height: 12px;
+  margin-left: -15px;
+  border-radius: 50%;
+  border: 2px solid rgba(249, 115, 22, 0.9);
+  animation: ping 1.8s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes ping {
+  0% {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* Popup poster drifts slowly (Ken Burns). */
+.xpop-media img {
+  animation: ken-burns 9s ease-out both;
+}
+
+@keyframes ken-burns {
+  from {
+    transform: scale(1.12) translateY(4%);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* Filter changes: the results cross-fade and settle (View Transitions API). */
+.restaurants-grid {
+  view-transition-name: results;
+}
+
+:root {
+  view-transition-name: none;
+}
+
+::view-transition-old(results) {
+  animation: vt-out 0.18s ease-in both;
+}
+
+::view-transition-new(results) {
+  animation: vt-in 0.38s var(--ease-out) both;
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+    filter: blur(4px);
+  }
+}
+
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(6px);
+  }
+}
+
+/* Mobile list/map toggle: a soft glow loop so it reads as tappable. */
+@media (max-width: 760px) {
+  .view-toggle::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: inherit;
+    border: 2px solid rgba(249, 115, 22, 0.55);
+    animation: ping-ring 2.4s ease-out infinite;
+    pointer-events: none;
+  }
+}
+
+@keyframes ping-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.96);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .restaurant-card:hover::after,
+  .brand-name,
+  .stat-value.is-ticking,
+  .region-tab.is-active,
+  .cat-filter-chip.is-active,
+  .xpin.is-in,
+  .xpin.is-new::before,
+  .xpop-media img,
+  .view-toggle::after {
+    animation: none;
+  }
+}
