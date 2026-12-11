@@ -10,8 +10,10 @@
  * Coordinates: data/place-coords.js (Google Places) → data/place-coords-extra.js → city centre.
  */
 import { PLACE_COORDS } from "./data/place-coords.js";
+import { VIDEOS } from "./data/videos.js";
 import { EXACT_COORDS, APPROX_COORDS } from "./data/place-coords-extra.js";
 import { mapPlaces, placeCoords } from "./map-core.js";
+import { isVisited, toggleVisited, visitedCount } from "./visited.js";
 
 const NEW_DAYS = 14;
 const ISRAEL_BOUNDS = [
@@ -83,7 +85,7 @@ function init() {
       iconSize: [34, 44],
       iconAnchor: [17, 42],
       popupAnchor: [0, -38],
-      html: `<span class="xpin${p.approx ? " is-approx" : ""}${p.isNew ? " is-new" : ""}" data-q="${esc(p.query)}">
+      html: `<span class="xpin${p.approx ? " is-approx" : ""}${p.isNew ? " is-new" : ""}${isVisited(p.query) ? " is-visited" : ""}" data-q="${esc(p.query)}">
         <svg viewBox="0 0 34 44" aria-hidden="true"><path class="xpin-body" d="M17 1.5C8.4 1.5 1.5 8.3 1.5 16.8c0 11.3 13 24.3 14.2 25.5a1.8 1.8 0 0 0 2.6 0C19.5 41.1 32.5 28.1 32.5 16.8 32.5 8.3 25.6 1.5 17 1.5Z"/><circle class="xpin-dot" cx="17" cy="16.5" r="6"/></svg>
         ${n > 1 ? `<b class="xpin-n">${n}</b>` : ""}
       </span>`
@@ -142,6 +144,9 @@ function init() {
         <div class="xpop-actions">
           <button type="button" class="xbtn xbtn--primary" data-open="${esc(v.id)}">▶ צפו בטיזר</button>
           <button type="button" class="xbtn" data-reveal="${esc(v.id)}">☰ הצג ברשימה</button>
+          <button type="button" class="xbtn xbtn--visit${isVisited(p.query) ? " is-on" : ""}" data-visit="${esc(p.query)}" aria-pressed="${isVisited(p.query)}">${
+            isVisited(p.query) ? "✓ אכלתי שם" : "＋ אכלתי שם"
+          }</button>
         </div>
         <div class="xpop-links">
           <a href="${esc(wazeLink(p))}" target="_blank" rel="noopener noreferrer">Waze ↗</a>
@@ -178,6 +183,7 @@ function init() {
       ? `${places.length} מקומות על המפה · ${pinned} מתוך ${items.length} סרטונים`
       : "אין מקומות על המפה לסינון הזה";
     status.textContent = approx ? `${approx} נעצים חלולים מסמנים מיקום משוער (עיר או מדינה)` : "";
+    drawCities(items);
     frame(filtersActive);
   }
 
@@ -228,6 +234,50 @@ function init() {
   function highlightCard(p) {
     dispatchEvent(new CustomEvent("burgers:pin", { detail: { ids: p.videos.map((v) => v.id) } }));
   }
+
+  /* ---------- top cities + burger passport ---------- */
+
+  const citiesEl = section.querySelector(".xmap-cities");
+  function drawCities(items) {
+    const counts = new Map();
+    for (const v of items) if (v.city && v.named !== false) counts.set(v.city, (counts.get(v.city) || 0) + 1);
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    citiesEl.hidden = top.length < 2;
+    citiesEl.innerHTML = top
+      .map(([c, n], i) => `<button type="button" class="xcity" style="--i:${i}" data-city="${esc(c)}">${esc(c)} <b>${n}</b></button>`)
+      .join("");
+  }
+  citiesEl.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-city]");
+    if (b) dispatchEvent(new CustomEvent("burgers:city", { detail: b.dataset.city }));
+  });
+
+  const passport = section.querySelector(".xmap-passport");
+  const totalPlaces = mapPlaces(VIDEOS).length;
+  function drawPassport() {
+    const n = visitedCount();
+    const total = totalPlaces || places.length;
+    passport.querySelector(".xmap-passport-count").textContent = `${n} / ${total}`;
+    passport.querySelector(".xmap-passport-bar span").style.transform = `scaleX(${total ? Math.min(1, n / total) : 0})`;
+    passport.classList.toggle("is-empty", n === 0);
+  }
+  addEventListener("burgers:visited", (e) => {
+    const m = markerOf.get(e.detail.key);
+    const pin = m?.getElement()?.querySelector(".xpin");
+    if (pin) {
+      pin.classList.toggle("is-visited", e.detail.on);
+      if (e.detail.on) {
+        pin.classList.remove("is-bounce");
+        void pin.offsetWidth;
+        pin.classList.add("is-bounce");
+      }
+    }
+    drawPassport();
+    passport.classList.remove("is-bump");
+    void passport.offsetWidth;
+    passport.classList.add("is-bump");
+  });
+  drawPassport();
 
   /* ---------- events from the list ---------- */
 
@@ -280,6 +330,14 @@ function init() {
   el.addEventListener("click", (e) => {
     const open = e.target.closest("[data-open]");
     if (open) dispatchEvent(new CustomEvent("burgers:open", { detail: open.dataset.open }));
+    const visit = e.target.closest("[data-visit]");
+    if (visit) {
+      const on = toggleVisited(visit.dataset.visit);
+      visit.classList.toggle("is-on", on);
+      visit.setAttribute("aria-pressed", String(on));
+      visit.textContent = on ? "✓ אכלתי שם" : "＋ אכלתי שם";
+      if (on) window.__burgerSfx?.("pop");
+    }
     const reveal = e.target.closest("[data-reveal]");
     if (reveal) {
       map.closePopup();

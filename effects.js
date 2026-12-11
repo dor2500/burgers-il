@@ -144,7 +144,7 @@ function initBurgerRain() {
   };
   let typed = "";
   document.addEventListener("keydown", (e) => {
-    if (e.target.closest("input, textarea, [contenteditable]") || e.key.length !== 1) return;
+    if (e.target.closest?.("input, textarea, [contenteditable]") || e.key?.length !== 1) return;
     typed = (typed + e.key.toLowerCase()).slice(-8);
     if (typed.endsWith("burger") || typed.endsWith("המבורגר")) rain();
   });

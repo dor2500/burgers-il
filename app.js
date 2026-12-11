@@ -1,6 +1,7 @@
 import { BURGER_IMAGES, REGIONS } from "./data/restaurants.js";
 import { EPISODE_TOTAL, TEASER_SECONDS, VIDEOS } from "./data/videos.js";
 import { normalize } from "./search-core.js";
+import { isVisited, placeKey, toggleVisited } from "./visited.js";
 
 const FAVORITES_KEY = "burgers_il_favorites_v1";
 const INSTAGRAM_PROFILE = "https://www.instagram.com/burgers.il/";
@@ -78,6 +79,7 @@ const ICONS = {
   replay: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   muted: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
   pin: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21.5s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.6" fill="currentColor"/></svg>`,
+  check: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   sound: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
 };
 
@@ -650,6 +652,7 @@ function createCardElement(item, staggerIndex = 0) {
             ${remaining ? `<small>עוד ${formatClock(remaining)} דקות של סקירה ←</small>` : ""}
           </span>
         </a>
+        ${placeKey(item) ? `<button type="button" class="btn-visited${isVisited(placeKey(item)) ? " is-on" : ""}" data-place="${escapeHtml(placeKey(item))}" aria-pressed="${isVisited(placeKey(item))}" title="אכלתי שם!">${ICONS.check}</button>` : ""}
         ${item.city && item.named !== false ? `<button type="button" class="btn-locate" aria-label="הצג את ${escapeHtml(item.name)} במפה" title="הצג במפה">${ICONS.pin}</button>` : ""}
         <button type="button" class="btn-copy-link" aria-label="שתפו את ${escapeHtml(item.name)}" title="שתפו קישור למקום">
           ${ICONS.copy}
@@ -675,6 +678,14 @@ function createCardElement(item, staggerIndex = 0) {
   if (reel?.teaser) createTeaserPlayer(media, item);
 
   card.querySelector(".btn-fav").addEventListener("click", () => toggleFavorite(item.id));
+  card.querySelector(".btn-visited")?.addEventListener("click", (event) => {
+    const on = toggleVisited(placeKey(item));
+    if (on) {
+      burst(event.currentTarget, ["🍔", "✅", "🎉", "🍟", "⭐"]);
+      window.__burgerSfx?.("pop");
+    }
+    showToast(on ? `סומן: אכלתם ב״${item.name.split(" — ")[0]}״ 🎉` : "הסימון הוסר");
+  });
   card.querySelector(".btn-locate")?.addEventListener("click", () => {
     if (!els.modal.hidden) closeModal();
     showOnMap(item.id);
@@ -981,6 +992,34 @@ function renderNow() {
 const PAGE_SIZE = 24;
 let pageObserver = null;
 let pager = null;
+
+/** A little burst of emoji flying out of an element (visited marks, etc.). */
+function burst(from, emojis, count = 12) {
+  if (reducedMotion) return;
+  const r = from.getBoundingClientRect();
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement("span");
+    s.className = "emoji-burst";
+    s.textContent = emojis[i % emojis.length];
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+    const dist = 50 + Math.random() * 60;
+    s.style.left = `${r.left + r.width / 2}px`;
+    s.style.top = `${r.top + r.height / 2}px`;
+    s.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+    s.style.setProperty("--dy", `${Math.sin(angle) * dist - 30}px`);
+    s.style.setProperty("--rot", `${Math.round(Math.random() * 360 - 180)}deg`);
+    document.body.appendChild(s);
+    s.addEventListener("animationend", () => s.remove());
+  }
+}
+
+// Every card of the same place shows the same "visited" state.
+addEventListener("burgers:visited", (event) => {
+  document.querySelectorAll(`.btn-visited[data-place="${CSS.escape(event.detail.key)}"]`).forEach((b) => {
+    b.classList.toggle("is-on", event.detail.on);
+    b.setAttribute("aria-pressed", String(event.detail.on));
+  });
+});
 
 /* ------------------------------------------------------------------ */
 /* List ⇄ map                                                          */
@@ -1602,6 +1641,14 @@ addEventListener("burgers:fresh", () => {
 document.getElementById("fresh-filter-btn").addEventListener("click", () => {
   state.fresh = !state.fresh;
   render();
+});
+
+// Top-city chips on the map / the quick-jump palette → filter the list by that city.
+addEventListener("burgers:city", (event) => {
+  resetFilters();
+  state.city = String(event.detail || "all");
+  render();
+  els.resultsSummary.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
 });
 
 addEventListener("burgers:category", (event) => {

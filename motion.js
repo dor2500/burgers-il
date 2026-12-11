@@ -48,3 +48,20 @@ if (bar) {
   bar.before(sentinel);
   new IntersectionObserver(([e]) => bar.classList.toggle("is-stuck", !e.isIntersecting)).observe(sentinel);
 }
+
+/* Click ripple on buttons and chips: an ember ring spreading from the exact tap point. */
+if (!reducedMotion) {
+  const RIPPLE = ".region-tab, .cat-filter-chip, .tool-chip, .xbtn, .xmap-tool, .xcity, .fresh-all, .fresh-arrow, .btn-reel, .btn-visited, .btn-locate, .btn-copy-link, .view-toggle, .hero-cta-group > button, .kpal-trigger";
+  document.addEventListener("pointerdown", (e) => {
+    const el = e.target.closest(RIPPLE);
+    if (!el) return;
+    el.classList.add("has-ripple");
+    const r = el.getBoundingClientRect();
+    const size = Math.max(r.width, r.height) * 2.2;
+    const dot = document.createElement("span");
+    dot.className = "ripple";
+    dot.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - r.left - size / 2}px;top:${e.clientY - r.top - size / 2}px`;
+    el.appendChild(dot);
+    dot.addEventListener("animationend", () => dot.remove());
+  });
+}
