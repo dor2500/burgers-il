@@ -113,6 +113,7 @@ const state = {
   subCategory: "all",
   query: "",
   onlyFavorites: false,
+  fresh: false,
   sort: "default",
   soundOn: false,
   favorites: loadFavorites()
@@ -204,6 +205,12 @@ function formatDate(iso) {
 function formatClock(seconds) {
   const s = Math.max(0, Math.round(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Uploaded in the last two weeks — the same rule as the "חם מהגריל" strip (extras.js). */
+const FRESH_DAYS = 14;
+function isFresh(item) {
+  return Boolean(item.reel?.uploadDate) && Date.now() - Date.parse(item.reel.uploadDate) < FRESH_DAYS * 864e5;
 }
 
 function isNew(item) {
@@ -310,8 +317,9 @@ function contentMatch(item, words) {
   return null;
 }
 
-function matchesFilters(item, { ignoreCategory = false, ignoreCity = false, ignoreRegion = false } = {}) {
+function matchesFilters(item, { ignoreCategory = false, ignoreCity = false, ignoreRegion = false, ignoreFresh = false } = {}) {
   if (state.onlyFavorites && !state.favorites.has(item.id)) return false;
+  if (!ignoreFresh && state.fresh && !isFresh(item)) return false;
   if (!ignoreRegion && state.region !== "all" && item.regionId !== state.region) return false;
   if (!ignoreCategory && state.category !== "all" && !item.categories.includes(state.category)) return false;
   if (!ignoreCity && state.city !== "all" && item.city !== state.city) return false;
@@ -786,6 +794,7 @@ function hasActiveFilters() {
     state.year !== "all" ||
     state.subCategory !== "all" ||
     state.onlyFavorites ||
+    Boolean(state.fresh) ||
     state.query.trim() !== ""
   );
 }
@@ -798,7 +807,8 @@ function resetFilters() {
     city: "all",
     year: "all",
     subCategory: "all",
-    onlyFavorites: false
+    onlyFavorites: false,
+    fresh: false
   });
   els.yearSelect.value = "all";
   els.searchInput.value = "";
@@ -816,6 +826,7 @@ function renderSummary(count) {
   if (state.region !== "all") parts.push(REGIONS.find((r) => r.id === state.region)?.label || "");
   if (state.query.trim()) parts.push(`״${state.query.trim()}״`);
   if (state.onlyFavorites) parts.push("מועדפים");
+  if (state.fresh) parts.push("🔥 חדשים מהשבועיים האחרונים");
   if (state.year !== "all") parts.push(state.year);
 
   els.resultsSummary.innerHTML = `
@@ -890,8 +901,10 @@ let booted = false;
 function render() {
   const animate =
     booted && !reducedMotion && document.startViewTransition && document.activeElement !== els.searchInput;
-  if (animate) document.startViewTransition(renderNow);
-  else renderNow();
+  if (!animate) return renderNow();
+  // A newer render skips the running transition; that rejection is expected, not an error.
+  const t = document.startViewTransition(renderNow);
+  [t.ready, t.finished, t.updateCallbackDone].forEach((p) => p.catch(() => {}));
 }
 
 function renderNow() {
@@ -899,6 +912,12 @@ function renderNow() {
   publishFiltered(filtered);
   updateFiltersDot();
 
+  const freshBtn = document.getElementById("fresh-filter-btn");
+  freshBtn.classList.toggle("is-active", Boolean(state.fresh));
+  freshBtn.setAttribute("aria-pressed", String(Boolean(state.fresh)));
+  freshBtn.querySelector(".tab-count").textContent = String(
+    RESTAURANTS.filter((r) => isFresh(r) && matchesFilters(r, { ignoreFresh: true })).length
+  );
   countTo(els.totalCount, RESTAURANTS.length);
   countTo(els.filteredCount, filtered.length);
   countTo(els.episodeCount, RESTAURANTS.filter((r) => r.reel?.teaser).length);
@@ -1016,6 +1035,7 @@ function updateFiltersDot() {
     state.city !== "all" ||
     state.year !== "all" ||
     state.onlyFavorites ||
+    Boolean(state.fresh) ||
     state.sort !== "default"
   );
 }
@@ -1023,6 +1043,9 @@ function updateFiltersDot() {
 new ResizeObserver(([entry]) =>
   document.documentElement.style.setProperty("--bar-h", `${Math.round(entry.borderBoxSize?.[0]?.blockSize ?? controlsBar.offsetHeight)}px`)
 ).observe(controlsBar);
+
+// Phones: the floating list/map toggle shows only while the list/map area is on screen.
+new IntersectionObserver(([e]) => viewToggle.classList.toggle("is-shown", e.isIntersecting)).observe(explorer);
 
 viewToggle.addEventListener("click", () => {
   setView(explorer.dataset.view === "map" ? "list" : "map");
@@ -1043,8 +1066,8 @@ addEventListener("burgers:pin", (event) => {
 /* Shareable URL state (?q=…&cat=…&city=…&region=…&sort=… / #place-id) */
 /* ------------------------------------------------------------------ */
 
-const URL_KEYS = { q: "query", region: "region", cat: "category", city: "city", year: "year", sort: "sort" };
-const URL_DEFAULTS = { query: "", region: "all", category: "all", city: "all", year: "all", sort: "default" };
+const URL_KEYS = { q: "query", region: "region", cat: "category", city: "city", year: "year", sort: "sort", new: "fresh" };
+const URL_DEFAULTS = { query: "", region: "all", category: "all", city: "all", year: "all", sort: "default", fresh: false };
 
 function syncUrl() {
   const params = new URLSearchParams();
@@ -1066,6 +1089,7 @@ function readUrl() {
     if (value) state[prop] = value;
   });
   if (!SORTS[state.sort]) state.sort = "default";
+  state.fresh = state.fresh === true || state.fresh === "true" || state.fresh === "1";
   els.searchInput.value = state.query;
   els.clearSearchBtn.hidden = !state.query;
   els.sortSelect.value = state.sort;
@@ -1163,6 +1187,7 @@ function openPlace(item) {
   els.modalCloseBtn.focus();
   card.querySelector(".card-media")?.__player?.play();
   history.replaceState(null, "", `${location.pathname}${location.search}#${item.id}`);
+  dispatchEvent(new CustomEvent("burgers:watched", { detail: item.id }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1567,6 +1592,18 @@ indexReady.then(() => {
 addEventListener("burgers:open", (event) => {
   openPlace(RESTAURANTS.find((r) => r.id === event.detail));
 });
+// "חם מהגריל" → "show all new": the list (and the map) filtered to the last two weeks.
+addEventListener("burgers:fresh", () => {
+  resetFilters();
+  state.fresh = true;
+  render();
+  els.resultsSummary.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+});
+document.getElementById("fresh-filter-btn").addEventListener("click", () => {
+  state.fresh = !state.fresh;
+  render();
+});
+
 addEventListener("burgers:category", (event) => {
   resetFilters();
   state.category = String(event.detail || "all");

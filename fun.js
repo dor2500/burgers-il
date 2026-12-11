@@ -117,7 +117,7 @@ function initTilt() {
 
 function initReveal() {
   if (reducedMotion || !("IntersectionObserver" in window)) return;
-  const targets = [...document.querySelectorAll(".builder, .burger-map, .about-head, .feature, .about-note")].filter(
+  const targets = [...document.querySelectorAll(".builder, .bb-panel, .bb-stage, .popular-head, .battle-head, .battle-arena, .about-head, .feature, .about-note, .site-footer")].filter(
     (el) => el.getBoundingClientRect().top > innerHeight
   );
   targets.forEach((el, i) => {
