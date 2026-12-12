@@ -1243,6 +1243,10 @@ input:focus-visible {
   color: var(--text-muted);
 }
 
+.scan-status {
+  opacity: 0.85;
+}
+
 /* ==========================================
    Teaser Cards — vertical reel opening + IG CTA
    ========================================== */

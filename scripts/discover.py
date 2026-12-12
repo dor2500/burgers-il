@@ -29,19 +29,74 @@ overrides = (ROOT / "data" / "overrides.js").read_text(encoding="utf-8")
 hidden_block = overrides.split("export const HIDDEN", 1)[1] if "export const HIDDEN" in overrides else ""
 known |= set(re.findall(r'"([A-Za-z0-9_-]{9,14})"\s*:', hidden_block))
 
+class RateLimited(Exception):
+    pass
+
+
+class FailFast(instaloader.RateController):
+    """Instaloader answers HTTP 429 by sleeping up to half an hour per query (a 2026-12-12 scan hung for
+    20 minutes this way). Give up instead: the next daily run tries again."""
+
+    def sleep(self, secs):
+        if secs > 30:
+            raise RateLimited(f"Instagram rate-limited this connection (asked to wait {secs:.0f}s)")
+        super().sleep(secs)
+
+
 L = instaloader.Instaloader(
     quiet=True, download_pictures=False, download_videos=False, save_metadata=False,
-    max_connection_attempts=2, request_timeout=60,
+    max_connection_attempts=2, request_timeout=60, rate_controller=FailFast,
 )
 if os.environ.get("IG_SESSIONID"):
     L.context._session.cookies.set("sessionid", os.environ["IG_SESSIONID"], domain=".instagram.com")
 
-profile = instaloader.Profile.from_username(L.context, "burgers.il")
 found = {}
+ok = False  # at least one source answered — otherwise "0 new" would be a lie
+
+
+def web_profile():
+    """The public profile endpoint the website itself uses: one request, the latest 12 grid posts."""
+    import urllib.request
+    req = urllib.request.Request(
+        "https://www.instagram.com/api/v1/users/web_profile_info/?username=burgers.il",
+        headers={"x-ig-app-id": "936619743392459",
+                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"},
+    )
+    if os.environ.get("IG_SESSIONID"):
+        req.add_header("Cookie", f"sessionid={os.environ['IG_SESSIONID']}")
+    with urllib.request.urlopen(req, timeout=30) as r:
+        user = json.load(r)["data"]["user"]
+    for edge in user["edge_owner_to_timeline_media"]["edges"]:
+        node = edge["node"]
+        code = node["shortcode"]
+        if node.get("is_video") and code not in known and code not in found:
+            found[code] = (node.get("video_view_count"), f"https://www.instagram.com/reel/{code}/")
+
+
+try:
+    web_profile()
+    ok = True
+except Exception as err:  # noqa: BLE001
+    print(f"web profile: {err}", file=sys.stderr)
+
+try:
+    profile = instaloader.Profile.from_username(L.context, "burgers.il")
+except Exception as err:  # noqa: BLE001 — rate-limited: keep what the web profile gave
+    print(f"profile: {err}", file=sys.stderr)
+    profile = None
+
+
+# get_posts()/get_reels() fetch every post in full by its code (one slow request each, ~20 minutes for
+# 2×36 posts on 2026-12-12). Skip the request for codes the site already has: the iterator yields None.
+_from_shortcode = instaloader.Post.from_shortcode
+instaloader.Post.from_shortcode = classmethod(
+    lambda cls, context, shortcode: None if shortcode in known else _from_shortcode(context, shortcode))
 
 
 def take(posts, n):
     for post in itertools.islice(posts, n):
+        if post is None:
+            continue
         if post.is_video and post.shortcode not in known and post.shortcode not in found:
             views = post.video_view_count if post.video_view_count else None
             # (instaloader 4.16 has no Post.product_type: reading it crashed the scan at the first non-GraphVideo)
@@ -50,17 +105,25 @@ def take(posts, n):
 
 
 try:
+    if profile is None:
+        raise RuntimeError("no profile")
     take(profile.get_posts(), limit)
+    ok = True
 except Exception as err:  # noqa: BLE001 — report and keep whatever was collected
     print(f"posts: {err}", file=sys.stderr)
 # Reels-tab-only and trial reels never reach the grid. Try the Reels tab too (Instagram often refuses it
 # without a login — then scripts/add-reels.sh adds such reels by code). Re-posts of videos already on the
 # site are skipped later by build-catalog.mjs, by their speech.
 try:
+    if profile is None:
+        raise RuntimeError("no profile")
     take(profile.get_reels(), limit)
+    ok = True
 except Exception as err:  # noqa: BLE001
     print(f"reels: {err}", file=sys.stderr)
 
 (src / "views.json").write_text(json.dumps({code: v for code, (v, _) in found.items()}), encoding="utf-8")
 (src / "todo.tsv").write_text("".join(f"ig_{code}\t{url}\n" for code, (_, url) in found.items()), encoding="utf-8")
+if not ok:
+    sys.exit("discovery: every source failed (see above)")
 print(len(found))

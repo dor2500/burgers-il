@@ -291,6 +291,29 @@ function initBattle() {
   round();
 }
 
+/* Footer: when the daily Instagram scan last ran (data/scan.json, written by scripts/auto-update-local.sh). */
+async function initScanStatus() {
+  const el = document.getElementById("scan-status");
+  if (!el) return;
+  try {
+    const res = await fetch("data/scan.json", { cache: "no-store" });
+    if (!res.ok) return;
+    const scan = await res.json();
+    const at = new Date(scan.at);
+    if (Number.isNaN(at.getTime())) return;
+    const hours = Math.max(0, Math.round((Date.now() - at.getTime()) / 36e5));
+    const ago = hours < 1 ? "לפני פחות משעה" : hours < 24 ? `לפני ${hours === 1 ? "שעה" : `${hours} שעות`}`
+      : `לפני ${Math.round(hours / 24) === 1 ? "יום" : `${Math.round(hours / 24)} ימים`}`;
+    const found = scan.new === 1 ? "נוסף סרטון חדש" : scan.new > 1 ? `נוספו ${scan.new} סרטונים חדשים` : "אין סרטונים חדשים";
+    el.textContent = `🔄 האתר סורק את האינסטגרם כל יום אוטומטית · סריקה אחרונה ${ago} · ${found}`;
+    el.title = at.toLocaleString("he-IL");
+    el.hidden = false;
+  } catch {
+    /* no status yet — keep the line hidden */
+  }
+}
+
 initFresh();
 initRecent();
 initBattle();
+initScanStatus();

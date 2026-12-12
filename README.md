@@ -38,7 +38,7 @@
 
 ## עדכון אוטומטי
 
-**כל 3 ימים** משימה מתוזמנת ב-Windows (״BURGERS.IL auto-update״) מריצה את [`scripts/auto-update-local.sh`](scripts/auto-update-local.sh). אם המחשב היה כבוי, היא רצה כשהוא נדלק. הלוג נשמר ב-`~/burgers-work/auto-update.log`.
+**כל יום** משימה מתוזמנת ב-Windows (״BURGERS.IL auto-update״) מריצה את [`scripts/auto-update-local.sh`](scripts/auto-update-local.sh). אם המחשב היה כבוי, היא רצה כשהוא נדלק. תאריך הסריקה האחרונה נכתב ל-`data/scan.json` ומוצג בתחתית האתר. הלוג נשמר ב-`~/burgers-work/auto-update.log`.
 הסריקה רצה מהמחשב כי אינסטגרם מציג את הפרופיל הציבורי לחיבור ביתי, אבל שולח את השרתים של GitHub לדף התחברות.
 
 מה היא עושה:
