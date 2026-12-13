@@ -40,6 +40,7 @@ const { RESTAURANTS, REGIONS } = await load("restaurants.js");
 const { VIDEOS, MAX_TEASER_SECONDS = 8, EPISODE_TOTAL } = await load("videos.js");
 const DURATION_OF = new Map(VIDEOS.map((v) => [v.id, v.reel.teaserDuration]));
 const { SEARCH_INDEX } = await load("search-index.js");
+const { canonicalCity } = await load("places-data.js");
 const { OVERRIDES, HIDDEN = {} } = await load("overrides.js");
 const appSource = readFileSync(join(ROOT, "app.js"), "utf8");
 const regionIds = new Set(REGIONS.map((r) => r.id));
@@ -77,6 +78,9 @@ for (const v of VIDEOS) {
 for (const [dup, original] of Object.entries(HIDDEN)) {
   if (!codes.has(original)) fail(`HIDDEN ${dup}: its original ${original} is not in the catalog`);
   if (codes.has(dup)) fail(`HIDDEN ${dup} still appears in videos.js`);
+}
+for (const v of VIDEOS) {
+  if (v.city !== canonicalCity(v.city)) fail(`${v.id}: city "${v.city}" should be "${canonicalCity(v.city)}"`);
 }
 for (const r of RESTAURANTS) {
   if (!ids.has(r.id)) fail(`curated ${r.id} is missing from videos.js`);

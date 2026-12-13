@@ -45,7 +45,7 @@ const EN_PLACES = {
   italy: "איטליה", rome: "רומא", milan: "מילאנו", berlin: "ברלין", germany: "גרמניה", prague: "פראג",
   budapest: "בודפשט", hungary: "הונגריה", vienna: "וינה", austria: "אוסטריה", bucharest: "בוקרשט",
   romania: "רומניה", bulgaria: "בולגריה", thailand: "תאילנד", bangkok: "בנגקוק", singapore: "סינגפור",
-  "new york": "ניו יורק", "los angeles": "לוס אנג׳לס", "las vegas": "לאס וגאס", usa: "ארה״ב", america: "אמריקה",
+  "new york": "ניו יורק", "los angeles": "לוס אנג׳לס", "las vegas": "לאס וגאס", usa: "ארה״ב", america: "ארה״ב",
   canada: "קנדה", toronto: "טורונטו", sicily: "סיציליה", palermo: "פלרמו", georgia: "גאורגיה", batumi: "בטומי",
   "tel aviv": "תל אביב", haifa: "חיפה", jerusalem: "ירושלים", eilat: "אילת", "beer sheva": "באר שבע"
 };

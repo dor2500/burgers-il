@@ -1,5 +1,6 @@
 import { BURGER_IMAGES, REGIONS } from "./data/restaurants.js";
 import { EPISODE_TOTAL, TEASER_SECONDS, VIDEOS } from "./data/videos.js";
+import { canonicalCity, expandCities } from "./data/places-data.js";
 import { normalize } from "./search-core.js";
 import { isVisited, placeKey, toggleVisited } from "./visited.js";
 
@@ -268,7 +269,7 @@ RESTAURANTS.forEach((item) => {
 });
 
 function queryWords() {
-  return normalize(state.query).split(" ").filter(Boolean);
+  return normalize(expandCities(state.query)).split(" ").filter(Boolean);
 }
 
 /** Relevance score (0 = no match). Every word must appear somewhere; name hits weigh most. */
@@ -772,7 +773,7 @@ function renderCategoryChips() {
 
 function renderCityOptions() {
   const counts = new Map();
-  RESTAURANTS.filter((item) => matchesFilters(item, { ignoreCity: true })).forEach((item) =>
+  RESTAURANTS.filter((item) => item.city && matchesFilters(item, { ignoreCity: true })).forEach((item) =>
     counts.set(item.city, (counts.get(item.city) || 0) + 1)
   );
   const cities = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "he"));
@@ -1127,6 +1128,7 @@ function readUrl() {
     const value = params.get(key);
     if (value) state[prop] = value;
   });
+  state.city = canonicalCity(state.city); // old shared links may use an old spelling
   if (!SORTS[state.sort]) state.sort = "default";
   state.fresh = state.fresh === true || state.fresh === "true" || state.fresh === "1";
   els.searchInput.value = state.query;

@@ -14,8 +14,6 @@ const compact = new Intl.NumberFormat("he-IL", { notation: "compact", maximumFra
 
 function cityOf(v) {
   return String(v.city || "")
-    .replace(/^סניף\s+/, "")
-    .replace(/ת״א/g, "תל אביב")
     .replace(/\s*\(.*\)$/, "")
     .trim();
 }

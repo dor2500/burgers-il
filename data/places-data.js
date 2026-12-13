@@ -64,8 +64,20 @@ const CANONICAL_CITY = {
   "פתח תקוה": "פתח תקווה", "ב״ש": "באר שבע", "קרית ביאליק": "קריית ביאליק", "קרית מוצקין": "קריית מוצקין",
   "קרית ים": "קריית ים", "קרית אתא": "קריית אתא", "קרית שמונה": "קריית שמונה", "קרית אונו": "קריית אונו",
   "קרית גת": "קריית גת", "קרית מלאכי": "קריית מלאכי", "כינרת": "כנרת", "יוקנעם": "יקנעם", "לוס אנג'לס": "לוס אנג׳לס",
-  "מבשרת": "מבשרת ציון", "הקריות": "הקריות", "קריות": "הקריות"
+  "מבשרת": "מבשרת ציון", "הקריות": "הקריות", "קריות": "הקריות",
+  "אמריקה": "ארה״ב", "ארצות הברית": "ארה״ב", "באקה אל ארבייה": "באקה אל גרביה", "רוטשילד ת״א": "תל אביב"
 };
+
+/** One spelling per city: "סניף חיפה" → "חיפה", "ת״א" → "תל אביב". Every city in data/videos.js goes through this. */
+export function canonicalCity(city) {
+  const c = String(city || "").replace(/^סניף\s+/, "").trim();
+  return CANONICAL_CITY[c] || c;
+}
+
+/** Short city names inside free text, spelled out: "סמאש בת״א" → "סמאש בתל אביב". */
+export function expandCities(text) {
+  return String(text || "").replace(/ת["״]א/g, "תל אביב").replace(/ראשל["״]צ/g, "ראשון לציון");
+}
 
 export function findCity(text) {
   if (!text) return null;

@@ -8,18 +8,12 @@ const TIME = 12;
 const ABROAD = "חו״ל";
 const nf = new Intl.NumberFormat("he-IL");
 const NAMED = VIDEOS.filter((v) => v.named !== false && v.reel?.poster && !v.categories.includes("לא רק המבורגרים"));
-// One spelling per city, so two answers are never the same place ("סניף ת״א" → "תל אביב").
-const SAME = { "ת״א": "תל אביב", "רוטשילד ת״א": "תל אביב", "ראשל״צ": "ראשון לציון", "באקה אל ארבייה": "באקה אל גרביה" };
-const cityOf = (v) => {
-  const c = (v.city || "").replace(/^סניף /, "");
-  return SAME[c] || c;
-};
 // Countries and regions would overlap with real cities ("ארה״ב" and "ניו יורק"), so they are not asked about.
-const WIDE = new Set(["ארה״ב", "ארה״ב וקנדה", "אמריקה", "חו״ל", "הצפון", "קנדה", "צרפת", "איטליה", "אוסטריה", "פולין", "בולגריה", "רומניה", "תאילנד", "איסלנד", "סיציליה", "ליד ראש פינה"]);
+const WIDE = new Set(["ארה״ב", "ארה״ב וקנדה", "חו״ל", "הצפון", "קנדה", "צרפת", "איטליה", "אוסטריה", "פולין", "בולגריה", "רומניה", "תאילנד", "איסלנד", "סיציליה", "ליד ראש פינה"]);
 const title = (v) => v.name.replace(/[״"“”]/g, "");
 const brand = (v) => normalize(title(v).split("—")[0]).replace(/^מסעדת /, "");
 // The name must not give the city away.
-const CITY = NAMED.filter((v) => v.city && !WIDE.has(v.city) && !hasPlace(normalize(v.name), normalize(cityOf(v))));
+const CITY = NAMED.filter((v) => v.city && !WIDE.has(v.city) && !hasPlace(normalize(v.name), normalize(v.city)));
 const VIEWS = NAMED.filter((v) => v.reel.views > 0);
 const YEARS = [...new Set(NAMED.map((v) => v.reel.uploadDate?.slice(0, 4)).filter(Boolean))];
 const HOOKS = NAMED.filter((v) => {
@@ -45,9 +39,9 @@ const MAKERS = {
     // Wrong answers come from the same side of the border, so the right one never stands out.
     const abroad = v.categories.includes(ABROAD);
     // A chain may have a branch in another city: those cities are not "wrong", so they are left out.
-    const branch = new Set(NAMED.filter((o) => brand(o) === brand(v)).map(cityOf));
-    const near = CITY.filter((o) => o.categories.includes(ABROAD) === abroad && !branch.has(cityOf(o)));
-    return { v, q: `איפה נמצא ״${title(v)}״?`, right: cityOf(v), wrong: others(near, cityOf(v), cityOf) };
+    const branch = new Set(NAMED.filter((o) => brand(o) === brand(v)).map((o) => o.city));
+    const near = CITY.filter((o) => o.categories.includes(ABROAD) === abroad && !branch.has(o.city));
+    return { v, q: `איפה נמצא ״${title(v)}״?`, right: v.city, wrong: others(near, v.city, (o) => o.city) };
   },
   hook() {
     const v = pick(HOOKS);

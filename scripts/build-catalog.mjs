@@ -27,6 +27,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { canonicalCity } from "../data/places-data.js";
 import { REGION_LABELS, extractPlace, findCity, isNonBurger } from "./places.mjs";
 
 const run = promisify(execFile);
@@ -299,6 +300,8 @@ if (duplicates.length) console.log(`skipped ${duplicates.length} re-posts of vid
     if (built.has(old.shortcode) || HIDDEN[old.shortcode]) continue;
     const e = structuredClone(old);
     if (Number.isFinite(views[e.shortcode])) e.reel.views = views[e.shortcode];
+    const curated = curatedByCode.get(e.shortcode);
+    if (curated) Object.assign(e, { city: curated.city, regionId: curated.regionId, regionLabel: REGION_LABELS[curated.regionId] });
     const [oName, oCity] = OVERRIDES[e.shortcode] || [];
     if (oName) Object.assign(e, { name: oName, named: true, nameSource: "override" });
     if (oCity) {
@@ -311,6 +314,9 @@ if (duplicates.length) console.log(`skipped ${duplicates.length} re-posts of vid
   }
   if (carried) console.log(`kept ${carried} existing videos without local source data`);
 }
+
+// Hand-written labels use several spellings ("ת״א", "סניף חיפה"); the site lists each city once.
+for (const e of entries) e.city = canonicalCity(e.city);
 
 entries.sort((a, b) => (b.reel.uploadDate || "").localeCompare(a.reel.uploadDate || "") || a.id.localeCompare(b.id));
 const chronological = entries.filter((e) => e.reel.uploadDate).reverse();

@@ -2,6 +2,8 @@
  * Shared by the map (map.js) and the geocoding script (scripts/geocode-places.mjs): which places go on
  * the map, and the Google search text used to locate each one.
  */
+import { canonicalCity } from "./data/places-data.js";
+
 export const ABROAD = new Set(["international", "usa-canada"]);
 
 /** Approximate city centres: the fallback "near me" and a sanity check for geocoding results. */
@@ -14,7 +16,7 @@ export const CITY_COORDS = {
   "רעננה": [32.18, 34.87], "נתב״ג": [32.0, 34.87], "דלית אל כרמל": [32.69, 35.05], "בת ים": [32.02, 34.75],
   "נהריה": [33.01, 35.1], "כפר יונה": [32.32, 34.94], "אור יהודה": [32.03, 34.85], "כנרת": [32.72, 35.56],
   "ראש העין": [32.1, 34.96], "פרדס חנה": [32.47, 34.97], "גוש חלב": [33.02, 35.45], "מודיעין": [31.9, 35.01],
-  "רמלה": [31.93, 34.87], "קריית אתא": [32.81, 35.11], "קרית אונו": [32.06, 34.86], "כפר קרע": [32.5, 35.06],
+  "רמלה": [31.93, 34.87], "קריית אתא": [32.81, 35.11], "קריית אונו": [32.06, 34.86], "כפר קרע": [32.5, 35.06],
   "מבשרת ציון": [31.8, 35.15], "נס ציונה": [31.93, 34.8], "קיבוץ מגן": [31.3, 34.43], "יהוד": [32.03, 34.89],
   "ע׳ג׳ר": [33.27, 35.62], "בירייה": [32.97, 35.5], "קריית מוצקין": [32.84, 35.08], "נוף הגליל": [32.71, 35.32],
   "עפולה": [32.61, 35.29], "ראש פינה": [32.97, 35.54], "ערד": [31.26, 35.21], "מרום גולן": [33.13, 35.78],
@@ -23,11 +25,7 @@ export const CITY_COORDS = {
 
 /** "סניף חיפה" → "חיפה", "ת״א" → "תל אביב", "שאמוני (צרפת)" → "שאמוני". */
 export function cityKey(city) {
-  let c = String(city || "").replace(/^(?:סניף|ליד)\s+/, "").replace(/\s*\(.*\)\s*$/, "").trim();
-  c = c.replace(/ת״א/g, "תל אביב").replace(/^ראשל״צ$/, "ראשון לציון");
-  if (c === "באקה אל ארבייה") c = "באקה אל גרביה";
-  if (c === "רוטשילד תל אביב") c = "תל אביב";
-  return c;
+  return canonicalCity(canonicalCity(city).replace(/^ליד\s+/, "").replace(/\s*\(.*\)\s*$/, "").trim());
 }
 
 /** The place's own name, without "מסעדת" / quotes / the " — episode" suffix. */

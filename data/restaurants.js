@@ -424,9 +424,9 @@ export const RESTAURANTS = [
   {
     "id": "center-22",
     "name": "״רוסטי בורגר״",
-    "city": "באקה אל ארבייה",
-    "regionId": "center",
-    "regionLabel": "ת״א והמרכז",
+    "city": "באקה אל גרביה",
+    "regionId": "north",
+    "regionLabel": "חיפה והצפון",
     "reelUrl": "https://www.instagram.com/reel/CtCH-BdINim/?igsh=dHNseHFyMGVsNTEx",
     "categories": [
       "בורגר קלאסי"
