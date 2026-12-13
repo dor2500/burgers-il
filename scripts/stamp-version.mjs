@@ -19,7 +19,10 @@ const modules = [
   ...readdirSync(ROOT).filter((f) => f.endsWith(".js")),
   ...readdirSync(join(ROOT, "data"))
     .filter((f) => f.endsWith(".js"))
-    .map((f) => `data/${f}`)
+    .map((f) => `data/${f}`),
+  ...readdirSync(join(ROOT, "games"))
+    .filter((f) => f.endsWith(".js"))
+    .map((f) => `games/${f}`)
 ];
 const version = Object.fromEntries(modules.map((f) => [f, hash(f)]));
 

@@ -60,6 +60,12 @@ const actions = [
   { icon: "💬", label: "שאלו את בורגר-בוט", hint: "צ׳אט", run: click("#ask-bot-btn") },
   { icon: "🗺️", label: "למפה", hint: "המפה ליד הרשימה", run: () => document.getElementById("burger-map")?.scrollIntoView({ behavior: "smooth" }) },
   { icon: "📍", label: "קרוב אליי", hint: "המקומות הקרובים", run: click(".xmap-near") },
+  { icon: "🗼", label: "מגדל ההמבורגר", hint: "משחק", run: () => fire("burgers:game", "tower") },
+  { icon: "👨‍🍳", label: "מטבח בלחץ", hint: "משחק", run: () => fire("burgers:game", "kitchen") },
+  { icon: "♨️", label: "אש על הגריל", hint: "משחק", run: () => fire("burgers:game", "grill") },
+  { icon: "🌧️", label: "גשם של תוספות", hint: "משחק", run: () => fire("burgers:game", "catch") },
+  { icon: "🃏", label: "זיכרון בורגר", hint: "משחק", run: () => fire("burgers:game", "memory") },
+  { icon: "❓", label: "חידון הבורגריסטים", hint: "משחק", run: () => fire("burgers:game", "quiz") },
   { icon: "⚔️", label: "קרב המבורגרים", hint: "משחק", run: () => document.getElementById("battle")?.scrollIntoView({ behavior: "smooth" }) },
   { icon: "🧱", label: "בנו המבורגר", hint: "משחק", run: () => document.getElementById("builder")?.scrollIntoView({ behavior: "smooth" }) },
   { icon: "♥", label: "המועדפים שלי", hint: "סינון", run: click("#favorites-filter-btn") }

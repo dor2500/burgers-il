@@ -18,11 +18,15 @@ const INGREDIENTS = [
   { id: "pickles", label: "חמוצים", emoji: "🥒", kcal: 5, words: ["חמוצ"] },
   { id: "avocado", label: "אבוקדו", emoji: "🥑", kcal: 80, words: ["אבוקדו"], name: "אבוקדו" },
   { id: "truffle", label: "כמהין", emoji: "🍄", kcal: 60, words: ["כמהינ", "טראפל", "truffle"], name: "כמהין" },
+  { id: "mushroom", label: "פטריות", emoji: "🍄‍🟫", kcal: 30, words: ["פטריות", "פטרייה"], name: "פטריות" },
+  { id: "slaw", label: "קולסלאו", emoji: "🥗", kcal: 70, words: ["קולסלאו", "כרוב"], name: "קולסלאו" },
+  { id: "chicken", label: "קריספי צ׳יקן", emoji: "🍗", kcal: 320, words: ["קריספי", "ציקנ", "עופ"], name: "קריספי צ׳יקן" },
+  { id: "blue", label: "גבינה כחולה", emoji: "🟦", kcal: 100, words: ["גבינה כחולה", "רוקפור"], name: "גבינה כחולה" },
   { id: "sauce", label: "רוטב הבית", emoji: "🥫", kcal: 80, words: ["רוטב הבית", "איולי", "היולי"] }
 ];
 const BY_ID = Object.fromEntries(INGREDIENTS.map((i) => [i.id, i]));
 const BUN_KCAL = 250;
-const MAX_LAYERS = 10;
+const MAX_LAYERS = 12;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const root = document.getElementById("builder");
@@ -35,8 +39,9 @@ function init() {
   const kcalEl = root.querySelector(".bb-kcal");
   const results = root.querySelector(".bb-results");
   const findBtn = root.querySelector(".bb-find");
-  const resetBtn = root.querySelector(".bb-reset");
+  const resetBtn = root.querySelector(".bb-clear");
   const chips = root.querySelector(".bb-chips");
+  const undoBtn = root.querySelector(".bb-undo");
   const layers = [];
 
   chips.innerHTML = INGREDIENTS.map(
@@ -48,6 +53,7 @@ function init() {
     const size = ["", "", "הדאבל", "הטריפל", "הקוואד"][patties] || (patties > 4 ? "המגדל" : "");
     const toppings = [...new Set(layers.filter((l) => BY_ID[l].name).map((l) => BY_ID[l].name))].slice(0, 3);
     if (!layers.length) return "לחמנייה ריקה… תתחילו להוסיף 👇";
+    if (!patties && layers.includes("chicken")) return ["צ׳יקן", toppings.filter((t) => !t.includes("צ׳יקן")).join(" "), "בורגר"].filter(Boolean).join(" ");
     if (!patties) return "המבורגר בלי קציצה?! 🤨";
     return [size || "ה", toppings.length ? toppings.join(" ") : "קלאסי", "בורגר"].join(" ").replace(/^ה /, "ה");
   }
@@ -56,15 +62,14 @@ function init() {
     const kcal = BUN_KCAL + layers.reduce((sum, l) => sum + BY_ID[l].kcal, 0);
     nameEl.textContent = burgerName();
     kcalEl.textContent = layers.length ? `≈ ${kcal.toLocaleString("he-IL")} קלוריות (הערכה בהומור 😅)` : "";
+    undoBtn.disabled = !layers.length;
     findBtn.disabled = !layers.some((l) => BY_ID[l].words.length);
     root.querySelectorAll(".bb-chip").forEach((c) => (c.disabled = layers.length >= MAX_LAYERS));
     stack.style.setProperty("--layers", String(layers.length));
   }
 
-  chips.addEventListener("click", (e) => {
-    const chip = e.target.closest(".bb-chip");
-    if (!chip || layers.length >= MAX_LAYERS) return;
-    const id = chip.dataset.id;
+  function addLayer(id) {
+    if (layers.length >= MAX_LAYERS) return;
     layers.push(id);
     const layer = document.createElement("div");
     layer.className = `bb-layer bb-layer--${id}`;
@@ -78,7 +83,39 @@ function init() {
     results.innerHTML = "";
     update();
     announce(`נוסף ${BY_ID[id].label}`);
+  }
+  chips.addEventListener("click", (e) => {
+    const chip = e.target.closest(".bb-chip");
+    if (!chip) return;
+    addLayer(chip.dataset.id);
+    window.__burgerSfx?.("pop");
   });
+
+  undoBtn.addEventListener("click", () => {
+    const id = layers.pop();
+    if (!id) return;
+    const el = layersEl.querySelector(".bb-layer:not(.is-leaving)");
+    if (reducedMotion) el?.remove();
+    else {
+      el?.classList.add("is-leaving");
+      setTimeout(() => el?.remove(), 250);
+    }
+    results.innerHTML = "";
+    update();
+    announce(`הוסר ${BY_ID[id].label}`);
+  });
+
+  // "הפתיעו אותי": a random burger drops in, layer after layer.
+  let dealing = 0;
+  root.querySelector(".bb-random").addEventListener("click", () => {
+    resetBtn.click();
+    const extras = INGREDIENTS.filter((i) => i.id !== "patty").sort(() => Math.random() - 0.5).slice(0, 3 + Math.floor(Math.random() * 3)).map((i) => i.id);
+    const plan = ["patty", ...extras];
+    if (Math.random() < 0.4) plan.splice(2, 0, "patty");
+    const mine = ++dealing;
+    plan.forEach((id, i) => setTimeout(() => mine === dealing && addLayer(id), reducedMotion ? 0 : i * 170));
+  });
+  root.querySelector(".bb-kitchen").addEventListener("click", () => dispatchEvent(new CustomEvent("burgers:game", { detail: "kitchen" })));
 
   // "ההמבורגר מוכן!": the top bun slams down, an ORDER UP! stamp lands, the bell rings.
   root.querySelector(".bb-done").addEventListener("click", () => {
@@ -96,6 +133,7 @@ function init() {
   });
 
   resetBtn.addEventListener("click", () => {
+    dealing++;
     root.querySelector(".bb-stamp").classList.remove("is-on");
     layers.length = 0;
     layersEl.innerHTML = "";

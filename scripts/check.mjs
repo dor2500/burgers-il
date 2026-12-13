@@ -22,7 +22,8 @@ const fail = (msg) => errors.push(msg);
 
 // 1. Syntax
 const jsFiles = [
-  "app.js",
+  ...readdirSync(ROOT).filter((f) => f.endsWith(".js")),
+  ...readdirSync(join(ROOT, "games")).filter((f) => f.endsWith(".js")).map((f) => `games/${f}`),
   ...readdirSync(join(ROOT, "data")).filter((f) => f.endsWith(".js")).map((f) => `data/${f}`),
   ...readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`)
 ];

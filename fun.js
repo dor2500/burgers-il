@@ -217,6 +217,33 @@ const SFX = {
       o.stop(a.currentTime + 0.95);
     });
   },
+  /** Low thump for a mistake. */
+  thud() {
+    const a = ctx();
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(170, a.currentTime);
+    o.frequency.exponentialRampToValueAtTime(45, a.currentTime + 0.25);
+    g.gain.setValueAtTime(0.4, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.3);
+    o.connect(g).connect(a.destination);
+    o.start();
+    o.stop(a.currentTime + 0.32);
+  },
+  /** Short click: turning a card, tapping too early. */
+  tick() {
+    const a = ctx();
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = "square";
+    o.frequency.value = 420;
+    g.gain.setValueAtTime(0.07, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.05);
+    o.connect(g).connect(a.destination);
+    o.start();
+    o.stop(a.currentTime + 0.06);
+  },
   /** Soft "pop". */
   pop() {
     const a = ctx();
