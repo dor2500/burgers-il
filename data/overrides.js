@@ -743,7 +743,10 @@ export const OVERRIDES = {
   "DgmlygeR0kA": ["Port19 — הסניף החדש", "כפר סבא", ""],
   "Dgj6FEgRZfl": ["שמו — ביקורת כנה על הסופגניות", "קריית ביאליק", "nr"],
   "DgkqKkDRf0R": ["גולדה — דירוג קולקציית הסופגניות", "קריית ביאליק", "nr"],
-  "Dg2CiZrRgR-": ["תחרות ההמבורגר הגדולה — מה ההמבורגר הכי טוב בישראל?", "", ""]
+  "Dg2CiZrRgR-": ["תחרות ההמבורגר הגדולה — מה ההמבורגר הכי טוב בישראל?", "", ""],
+  "Dg5FtDCxXEf": ["פריז טקסס סטייק האוס — המנות החדשות", "הרצליה", ""],
+  "Dg7piHLJeG_": ["הסלייס פיצה הכי טוב בתל אביב", "תל אביב", "n"],
+  "Dg-aKjjtTEx": ["55 ביסטרו בר", "כפר סבא", ""]
 };
 
 /**
@@ -766,5 +769,7 @@ export const HIDDEN = {
   Dgme473xC2U: "DgHsPwzR4aM",
   DgnmM3TR_fW: "DgSoou4RXU3",
   DgnlwcWRvmD: "Dgj6FEgRZfl",
-  Dgnlz4VxKSG: "DgkqKkDRf0R"
+  Dgnlz4VxKSG: "DgkqKkDRf0R",
+  // 2026-12-12, 0 likes: a trial re-post of the contest video
+  Dg2iByOoszu: "Dg2CiZrRgR-"
 };
