@@ -6,7 +6,7 @@ Writes  <srcDir>/views.json   {"<shortcode>": views or null} for the NEW videos 
         <srcDir>/todo.tsv     "ig_<shortcode>\t<url>" lines for scripts/fetch-reels.sh
 Prints  the number of new videos (0 = nothing to do).
 
-Reads the public profile anonymously with instaloader. If Instagram asks for a login (common from
+Reads the public profile in a hidden Edge/Chrome window first, then anonymously with instaloader. If Instagram asks for a login (common from
 cloud IPs), set the IG_SESSIONID environment variable (a repository secret) to a session cookie.
 """
 import itertools
@@ -27,7 +27,8 @@ src.mkdir(parents=True, exist_ok=True)
 known = set(re.findall(r'"shortcode":"([A-Za-z0-9_-]+)"', (ROOT / "data" / "videos.js").read_text(encoding="utf-8")))
 overrides = (ROOT / "data" / "overrides.js").read_text(encoding="utf-8")
 hidden_block = overrides.split("export const HIDDEN", 1)[1] if "export const HIDDEN" in overrides else ""
-known |= set(re.findall(r'"([A-Za-z0-9_-]{9,14})"\s*:', hidden_block))
+# HIDDEN keys are written both quoted and bare ("DgR-pXRxWRs": … / Dgme473xC2U: …).
+known |= set(re.findall(r'^\s*"?([A-Za-z0-9_-]{9,14})"?\s*:', hidden_block, re.M))
 
 class RateLimited(Exception):
     pass
@@ -72,6 +73,47 @@ def web_profile():
         if node.get("is_video") and code not in known and code not in found:
             found[code] = (node.get("video_view_count"), f"https://www.instagram.com/reel/{code}/")
 
+
+def browser_pages():
+    """Open the profile grid and the Reels tab in a hidden Edge/Chrome window and read the video links.
+    Instagram shows these pages to a logged-out browser even when it blocks the API calls below
+    (every scan from 2026-12-12 to 12-15 failed that way). Gives codes only, without view counts."""
+    import shutil
+    import subprocess
+    candidates = [
+        os.environ.get("BURGERS_BROWSER", ""),
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        shutil.which("msedge") or "", shutil.which("chrome") or "", shutil.which("chromium") or "",
+    ]
+    exe = next((c for c in candidates if c and Path(c).exists()), None)
+    if not exe:
+        raise RuntimeError("no Edge or Chrome found")
+    profile_dir = Path(os.environ.get("BURGERS_WORK", Path.home() / "burgers-work")) / "browser-profile"
+    seen = 0
+    for page in ("reels/", ""):
+        html = subprocess.run(
+            [exe, "--headless=new", "--disable-gpu", "--no-first-run", "--lang=he",
+             f"--user-data-dir={profile_dir}", "--virtual-time-budget=15000", "--dump-dom",
+             f"https://www.instagram.com/burgers.il/{page}"],
+            capture_output=True, timeout=120,
+        ).stdout.decode("utf-8", "replace")
+        # Collab reels live under the other account's path ("/55_bistro_bar/reel/<code>/").
+        codes = list(dict.fromkeys(re.findall(r'href="/(?:[\w.]+/)?reel/([A-Za-z0-9_-]{9,14})/', html)))
+        seen += len(codes)
+        for code in codes:
+            if code not in known and code not in found:
+                found[code] = (None, f"https://www.instagram.com/reel/{code}/")
+    if not seen:
+        raise RuntimeError("the pages showed no videos (a login wall?)")
+
+
+try:
+    browser_pages()
+    ok = True
+except Exception as err:  # noqa: BLE001
+    print(f"browser: {err}", file=sys.stderr)
 
 try:
     web_profile()

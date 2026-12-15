@@ -13,6 +13,12 @@ IG="$WORK/ig"
 RUN="$WORK/runs/$(date +%Y%m%d-%H%M%S)"
 log() { echo "[$(date '+%F %T')] $*"; }
 
+# One scan at a time: the daily task and the "סרוק עכשיו" window (scripts/scan-gui.ps1) share this lock.
+LOCK="$WORK/scan.lock"
+find "$WORK" -maxdepth 1 -name scan.lock -mmin +60 -exec rmdir {} + 2>/dev/null || true  # left by a crashed run
+mkdir "$LOCK" 2>/dev/null || { log "another scan is running"; exit 3; }
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+
 cd "$REPO"
 git pull --ff-only -q
 mkdir -p "$RUN"
