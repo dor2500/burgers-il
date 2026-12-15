@@ -54,6 +54,7 @@ const styles = [...catCounts.entries()].map(([cat, n]) => ({
 
 const click = (sel) => () => document.querySelector(sel)?.click();
 const actions = [
+  { icon: "🏆", label: "תחרות המבורגר השנה", hint: "ההצבעה והטורניר שלכם", run: () => document.getElementById("contest")?.scrollIntoView({ behavior: "smooth" }) },
   { icon: "🔥", label: "הסרטונים החדשים", hint: "השבועיים האחרונים", run: () => fire("burgers:fresh") },
   { icon: "🎲", label: "הגרל לי המבורגר", hint: "בחירה אקראית", run: click("#random-picker-btn") },
   { icon: "▶", label: "מצב רילס", hint: "כל הטיזרים ברצף", run: click("#reels-btn") },
