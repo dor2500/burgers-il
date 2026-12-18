@@ -6,6 +6,7 @@
  */
 import { VIDEOS } from "./data/videos.js";
 import { mapPlaces } from "./map-core.js";
+import { normalize } from "./search-core.js";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
@@ -20,6 +21,13 @@ const KEY = "burgers_il_contest_2026";
 const OPEN = "2026-12-13";
 const FINAL = "2026-12-17";
 const GONE = "2027-02-01"; // the section quietly leaves the page after this
+// The first place of the 2026 vote, as announced in the stories. Fill it in and the section shows it:
+// { name: "<place>", city: "<city>", match: "<optional word that finds its video on the site>" }
+const WINNER = null;
+const winner = () => {
+  const test = location.hostname === "localhost" && localStorage.getItem("burgers_il_contest_winner");
+  return test ? JSON.parse(test) : WINNER;
+};
 const VIDEO_CODES = ["Dg2CiZrRgR-", "DgrvTvOx8iq", "DSmhGMkiOV7", "DSffa3iiDyh", "DDvBpTrIe3l", "DDjWN7RIzD8"];
 const ROUNDS = ["שמינית גמר", "רבע גמר", "חצי גמר", "הגמר"];
 
@@ -42,6 +50,7 @@ function init() {
   const $ = (s) => root.querySelector(s);
   const day = today();
   paintStatus(day);
+  paintWinner();
   paintSteps(day);
   paintVideos();
   initTournament();
@@ -70,7 +79,7 @@ function init() {
       text = "היום הגמר הגדול! הצביעו בסטורי";
     } else {
       phase = "over";
-      text = "התחרות הסתיימה. המנצח הוכרז באינסטגרם";
+      text = winner() ? "התחרות הסתיימה, ויש לנו זוכה!" : "התחרות הסתיימה. המנצח הוכרז באינסטגרם";
     }
     root.dataset.phase = phase;
     status.textContent = text;
@@ -84,6 +93,41 @@ function init() {
       return `<li class="${state}"><span>${label}</span><small>${i === total ? "גמר" : `יום ${i + 1}`}</small></li>`;
     }).join("");
     $(".ct-vote").hidden = phase === "over";
+    if (phase === "over") {
+      $(".ct-kicker").lastChild.textContent = " התחרות הסתיימה";
+      $(".ct-sub").textContent =
+        "תחרות המבורגר השנה 2026 של BURGERS.IL: ‏64 המבורגריות שאתם בחרתם, סבב הצבעה בכל יום בסטורי, ובגמר ב־17.12 נקבע ההמבורגר הכי טוב בישראל.";
+      $(".ct-note").hidden = true;
+      $(".ct-fan-head p").textContent =
+        "16 המקומות הכי נצפים באתר, ראש בראש עד שנשאר אחד. התחרות האמיתית נגמרה, אבל אצלכם אפשר לשחק שוב ושוב.";
+    }
+  }
+
+  /** After the final: the first place, with its video on the site when there is one. */
+  function paintWinner() {
+    if (root.dataset.phase !== "over") return;
+    const box = document.createElement("div");
+    box.className = "ct-winner";
+    const WIN = winner();
+    if (!WIN) {
+      box.innerHTML = `<span class="ct-winner-cup" aria-hidden="true">🏆</span>
+        <div><p class="ct-winner-label">הזוכה הוכרז</p>
+        <strong>ההמבורגר הכי טוב בישראל לשנת 2026 הוכרז בסטורי של burgers.il</strong>
+        <a class="ct-btn ct-btn--hot" href="${PROFILE}" target="_blank" rel="noopener noreferrer">לגלות מי זכה</a></div>`;
+    } else {
+      const words = normalize(WIN.match || WIN.name);
+      const video = VIDEOS.filter((v) => v.named !== false && v.reel?.poster && normalize(v.name).includes(words))
+        .sort((a, b) => (b.reel.views || 0) - (a.reel.views || 0))[0];
+      box.classList.add("has-winner");
+      box.innerHTML = `${video ? `<img src="${esc(video.reel.poster)}" alt="" />` : `<span class="ct-winner-cup" aria-hidden="true">🏆</span>`}
+        <div><p class="ct-winner-label">🏆 מקום ראשון · ההמבורגר הכי טוב בישראל 2026</p>
+        <strong class="ct-winner-name">${esc(WIN.name)}</strong>
+        ${WIN.city ? `<small>📍 ${esc(WIN.city)}</small>` : ""}
+        <p class="ct-winner-text">זכה במירב הקולות של עוקבי העמוד מבין 64 ההמבורגריות, וקיבל את התעודה הנחשקת.</p>
+        ${video ? `<button type="button" class="ct-btn ct-btn--hot ct-winner-watch">▶ לסרטון שלו באתר</button>` : ""}</div>`;
+      box.querySelector(".ct-winner-watch")?.addEventListener("click", () => fire("burgers:open", video.id));
+    }
+    $(".ct-status").after(box);
   }
 
   function paintSteps(d) {
