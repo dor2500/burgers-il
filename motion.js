@@ -69,6 +69,7 @@ if (!reducedMotion) {
 /* Android app hooks (the app's user agent ends with "BurgersILApp"):
  * window.__appBack() closes the top-most overlay and says whether it did, for the hardware back button. */
 const OVERLAYS = [
+  [".wrapped:not([hidden])", (el) => el],
   [".arcade:not([hidden])", (el) => el],
   [".reels:not([hidden])", (el) => el],
   [".kpal:not([hidden])", (el) => el.querySelector(".kpal-input")],
