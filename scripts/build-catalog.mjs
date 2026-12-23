@@ -51,6 +51,7 @@ mkdirSync(posterDir, { recursive: true });
 
 const { RESTAURANTS } = await import(pathToFileURL(join(ROOT, "data", "restaurants.js")).href);
 const overridesPath = join(ROOT, "data", "overrides.js");
+const { fixTags } = await import(pathToFileURL(join(ROOT, "data/topics.js")).href);
 const { OVERRIDES = {}, HIDDEN = {} } = existsSync(overridesPath) ? await import(pathToFileURL(overridesPath).href) : {};
 
 const shortcodeOf = (url) => url.split("?")[0].split("/").filter(Boolean).pop();
@@ -228,7 +229,7 @@ await pool([...allCodes], jobs, async (code) => {
   const transcriptFile = join(srcDir, "transcripts", `${key}.txt`);
   const transcript = existsSync(transcriptFile) ? cleanText(readFileSync(transcriptFile, "utf8")) : "";
   const handles = parseHandles(caption);
-  const tags = parseTags(caption);
+  let tags = parseTags(caption);
   const auto = extractPlace(caption, transcript, handles);
   const [oName, oCity, oFlags = ""] = OVERRIDES[code] || [];
   const override = OVERRIDES[code]
@@ -237,6 +238,7 @@ await pool([...allCodes], jobs, async (code) => {
   if (oFlags.includes("k") && !tags.includes("kosher")) tags.push("kosher");
   if (oFlags.includes("s") && !tags.includes("smash")) tags.push("smash");
   if (oFlags.includes("r") && !tags.includes("ranking")) tags.push("ranking");
+  tags = fixTags(id, code, tags); // hand-checked kosher / vegan / gluten-free (data/topics.js)
   const nonBurger = oFlags.includes("n") || (!OVERRIDES[code] && isNonBurger(caption, transcript));
 
   const labeled = Boolean(OVERRIDES[code]);
@@ -308,6 +310,7 @@ if (duplicates.length) console.log(`skipped ${duplicates.length} re-posts of vid
       const region = findCity(oCity)?.region || e.regionId;
       Object.assign(e, { city: oCity, regionId: region, regionLabel: REGION_LABELS[region] });
     }
+    e.reel.tags = fixTags(e.id, e.shortcode, e.reel.tags || []);
     e._search = previousIndex[e.id] || { caption: "", speech: "" };
     entries.push(e);
     carried++;

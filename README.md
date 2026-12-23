@@ -99,3 +99,10 @@ npm run check
 | `general` | ארצי / כללי |
 
 אחרי העדכון: `git commit` ו-`git push` ל-`main`, והאתר מתעדכן אוטומטית ב-GitHub Pages.
+
+## Hierarchy, finder and guides
+
+- `focus.css` loads last and holds the visual hierarchy: one red action per section, yellow only behind the hero, headings in one colour with H1 > H2 > H3.
+- `finder.js` is the "מצאו לי המבורגר" dialog (also opened by `#find`).
+- `data/topics.js` holds the hand-checked kosher, vegan, gluten-free and cheese lists, taken from what each video or caption says. Add new places here.
+- `node scripts/build-guides.mjs` writes `guides/*/index.html`, `sitemap.xml` and the guide links in `index.html`. Run it before `stamp-version.mjs`; a city needs at least three places to get a page.

@@ -40,7 +40,7 @@ fi
 bash scripts/process-run.sh "$RUN"
 scan_status "$n"
 
-git add -A data media index.html
+git add -A data media index.html guides sitemap.xml
 if git diff --cached --quiet; then log "nothing changed"; exit 0; fi
 git commit -q -m "Auto-update: $n new video(s) from @burgers.il"
 git push -q

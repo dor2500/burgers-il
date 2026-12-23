@@ -17,6 +17,7 @@ const CATEGORY_META = {
   "בורגר קצבים": { icon: "🥩", cls: "cat-tag--butcher" },
   "כשר": { icon: "✡️", cls: "cat-tag--kosher" },
   "טבעוני / צמחוני": { icon: "🌱", cls: "cat-tag--veg" },
+  "ללא גלוטן": { icon: "🌾", cls: "" },
   "רשת": { icon: "🏪", cls: "cat-tag--chain" },
   "קריספי צ׳יקן": { icon: "🍗", cls: "cat-tag--chicken" },
   "פודטראק": { icon: "🚚", cls: "cat-tag--truck" },
@@ -33,6 +34,7 @@ const TAG_TO_CATEGORY = {
   kosher: "כשר",
   vegan: "טבעוני / צמחוני",
   vegetarian: "טבעוני / צמחוני",
+  glutenfree: "ללא גלוטן",
   butcher: "בורגר קצבים"
 };
 
@@ -627,7 +629,7 @@ function createCardElement(item, staggerIndex = 0) {
       </div>
       <div class="card-headline">
         ${reel?.teaser ? `<span class="teaser-chip"><span class="rec-dot" aria-hidden="true"></span>טיזר ${Math.round(teaserLen)} שנ׳</span>` : ""}
-        <h2 class="card-title" id="title-${item.id}">${escapeHtml(item.name)}</h2>
+        <h3 class="card-title" id="title-${item.id}">${escapeHtml(item.name)}</h3>
         <div class="card-location">
           <span aria-hidden="true">📍</span>
           ${item.city ? `<span>${escapeHtml(item.city)}</span><span class="dot" aria-hidden="true">·</span>` : ""}
@@ -861,14 +863,14 @@ function renderEmptyState() {
   if (state.onlyFavorites && state.favorites.size === 0) {
     wrapper.innerHTML = `
       <div class="empty-state-icon" aria-hidden="true">♥</div>
-      <h2 class="empty-state-title">עדיין לא שמרתם מסעדות במועדפים</h2>
+      <h3 class="empty-state-title">עדיין לא שמרתם מסעדות במועדפים</h3>
       <p class="empty-state-text">לחצו על כפתור הלב ♥ בכל כרטיס כדי לבנות את רשימת ההמבורגרים האישית שלכם.</p>
       <button type="button" class="btn-reset">חזרה לכל המסעדות</button>
     `;
   } else {
     wrapper.innerHTML = `
       <div class="empty-state-icon" aria-hidden="true">🔍</div>
-      <h2 class="empty-state-title">לא נמצאו מסעדות תואמות</h2>
+      <h3 class="empty-state-title">לא נמצאו מסעדות תואמות</h3>
       <p class="empty-state-text">נסו שם מסעדה, עיר או סגנון אחר, או אפסו את הסינון.</p>
       <button type="button" class="btn-reset">אפס חיפוש וסינון</button>
     `;
@@ -1651,6 +1653,16 @@ addEventListener("burgers:city", (event) => {
   state.city = String(event.detail || "all");
   render();
   els.resultsSummary.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+});
+
+// "מצאו לי המבורגר" (finder.js): an area and a style together.
+addEventListener("burgers:find", (event) => {
+  resetFilters();
+  state.region = event.detail?.region || "all";
+  state.category = event.detail?.category || "all";
+  render();
+  // Straight to the answer: a smooth scroll would run past every section on the way.
+  els.resultsSummary.scrollIntoView({ behavior: "instant", block: "start" });
 });
 
 addEventListener("burgers:category", (event) => {

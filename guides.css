@@ -1,0 +1,34 @@
+/* The guide pages (scripts/build-guides.mjs). One red thing per page: the "find me a burger" button. */
+:root { --ink: #1d2839; --soft: #566174; --paper: #fffaf0; --cream: #f3ead4; --mustard: #f2bd3f; --tomato: #c82e27; --line: rgba(29, 40, 57, .18); }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--paper); font: 400 1.05rem/1.6 "Heebo", Arial, sans-serif; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.g-wrap { max-width: 1120px; margin-inline: auto; padding-inline: 20px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+h1, h2, .g-home { font-family: "Rubik", "Heebo", sans-serif; font-weight: 900; line-height: 1.1; letter-spacing: -.03em; text-wrap: balance; }
+.g-top { padding: 20px 0 40px; background: var(--mustard); }
+.g-home { display: inline-block; padding-block: 8px; font-size: 1.15rem; text-decoration: none; }
+h1 { margin: 28px 0 14px; font-size: clamp(2.3rem, 6vw, 3.8rem); }
+.g-lead { max-width: 62ch; margin: 0 0 24px; font-size: 1.15rem; }
+.g-cta { display: inline-block; padding: 14px 28px; border-radius: 6px; background: var(--tomato); color: #fff; font-size: 1.15rem; font-weight: 800; text-decoration: none; }
+.g-cta:hover { background: #a9231d; }
+.g-warn { max-width: 75ch; margin: 28px 0 0; color: var(--soft); }
+h2 { margin: 48px 0 18px; font-size: clamp(1.6rem, 3.6vw, 2.2rem); }
+h3 { margin: 0; font-size: 1.15rem; font-weight: 800; line-height: 1.3; }
+.g-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 28px 24px; margin: 0; padding: 0; list-style: none; }
+.g-card { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; }
+.g-media img { display: block; width: 104px; height: 148px; border-radius: 6px; object-fit: cover; background: var(--cream); }
+.g-card h3 a { text-decoration: none; }
+.g-card h3 a:hover { text-decoration: underline; }
+.g-city { margin: 2px 0 6px; color: var(--soft); font-size: .92rem; }
+.g-note { margin: 0 0 8px; font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; }
+.g-ig { font-size: .92rem; font-weight: 700; }
+.g-faq h3, .g-more h3 { margin: 20px 0 6px; }
+.g-faq p { max-width: 70ch; margin: 0; }
+.g-more { margin-bottom: 56px; }
+.g-more ul { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; padding: 0; list-style: none; }
+.g-more li > * { display: inline-block; padding-block: 6px; }
+.g-more [aria-current] { color: var(--soft); }
+.g-foot { padding: 22px 0; background: var(--ink); color: var(--paper); }
+.g-foot p { margin: 0; }

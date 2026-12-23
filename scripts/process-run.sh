@@ -26,5 +26,6 @@ node scripts/build-catalog.mjs "$IG" --jobs=8       # names.json for the cut poi
 cut -f1 "$RUN/todo.tsv" | while read -r key; do rm -f "media/teasers/${key#ig_}.mp4"; done
 node scripts/build-catalog.mjs "$IG" --jobs=8
 node scripts/geocode-places.mjs || true            # map pins for new places (needs a Google key)
+node scripts/build-guides.mjs                      # guides/, sitemap.xml and the guide links on the home page
 node scripts/stamp-version.mjs                     # browsers fetch the new data, not a cached copy
 node scripts/check.mjs

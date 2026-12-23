@@ -30,7 +30,7 @@ function freshTile(v, i, { badge = true } = {}) {
             <img src="${esc(v.reel.poster)}" alt="" loading="lazy" decoding="async" />
             ${v.reel.teaser && canHover && !reducedMotion ? `<video muted playsinline preload="none" data-src="${esc(v.reel.teaser)}"></video>` : ""}
             <span class="fresh-steam" aria-hidden="true"><i></i><i></i><i></i></span>
-            ${badge ? `<span class="fresh-badge">${i < 3 ? "🔥 חדש" : "חדש"}</span>` : ""}
+            ${badge ? `<span class="fresh-badge">חדש</span>` : ""}
             <span class="fresh-play" aria-hidden="true">▶</span>
             <span class="fresh-day">${daysAgo(v.reel.uploadDate)}</span>
           </span>
@@ -79,7 +79,7 @@ function initFresh() {
 
   // "Show all new" → the list below, filtered to the last two weeks.
   const all = document.getElementById("fresh-all");
-  all.textContent = `🔥 הצג את כל ${recent.length || list.length} החדשים`;
+  all.textContent = `הצגת כל ${recent.length || list.length} החדשים`;
   all.addEventListener("click", () => dispatchEvent(new CustomEvent("burgers:fresh")));
 
   // Arrows + a thin progress bar. RTL: scrollLeft runs from 0 to negative values.
