@@ -16,7 +16,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const hash = (file) => createHash("sha1").update(readFileSync(join(ROOT, file))).digest("hex").slice(0, 10);
 
 const modules = [
-  ...readdirSync(ROOT).filter((f) => f.endsWith(".js")),
+  ...readdirSync(ROOT).filter((f) => f.endsWith(".js") && f !== "sw.js"), // the service worker must keep its URL
   ...readdirSync(join(ROOT, "data"))
     .filter((f) => f.endsWith(".js"))
     .map((f) => `data/${f}`),

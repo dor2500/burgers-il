@@ -189,6 +189,23 @@ function speechTwin(text, code) {
   return null;
 }
 
+// A new reel that tags a place already labelled on the site gets that place's name (and city), so it joins
+// the same pin on the map instead of showing up as "Tagosmeat".
+const knownHandles = new Map(); // handle → { names, cities }
+for (const v of previous) {
+  if (!["override", "curated"].includes(v.nameSource) || v.categories.includes("דירוגים והשוואות") || v.reel.handles.length !== 1) continue;
+  const h = v.reel.handles[0].toLowerCase();
+  if (!knownHandles.has(h)) knownHandles.set(h, { names: new Set(), cities: new Set() });
+  knownHandles.get(h).names.add(v.name.split(" — ")[0]);
+  if (v.city) knownHandles.get(h).cities.add(v.city);
+}
+function knownPlace(handles, city) {
+  const hits = handles.map((h) => knownHandles.get(h.toLowerCase())).filter((k) => k?.names.size === 1);
+  if (hits.length !== 1) return null;
+  const [k] = hits;
+  return { name: [...k.names][0], city: k.cities.size === 1 ? [...k.cities][0] : k.cities.has(canonicalCity(city)) ? city : null };
+}
+
 const entries = [];
 const missing = [];
 const duplicates = [];
@@ -231,6 +248,12 @@ await pool([...allCodes], jobs, async (code) => {
   const handles = parseHandles(caption);
   let tags = parseTags(caption);
   const auto = extractPlace(caption, transcript, handles);
+  const known = !OVERRIDES[code] && !curated ? knownPlace(handles, auto.city) : null;
+  if (known) {
+    Object.assign(auto, { name: known.name, source: "handle" });
+    // The caption's own city wins; the known one fills a blank or a vague "הצפון".
+    if (known.city && (!auto.city || auto.city === "הצפון")) Object.assign(auto, { city: known.city, regionId: findCity(known.city)?.region || auto.regionId });
+  }
   const [oName, oCity, oFlags = ""] = OVERRIDES[code] || [];
   const override = OVERRIDES[code]
     ? { name: oName || null, city: oCity || null, regionId: oCity ? findCity(oCity)?.region || null : null }
@@ -340,11 +363,13 @@ writeFileSync(
   `${banner}export const TEASER_SECONDS = ${TEASER_SECONDS};
 export const MAX_TEASER_SECONDS = ${MAX_TEASER_SECONDS};\nexport const EPISODE_TOTAL = ${chronological.length};\nexport const VIDEOS = ${JSON.stringify(entries)};\n`
 );
-// A tiny file for the Android app's "new reel" notification (it polls this, not the 600 KB catalog).
-const newest = [...entries].sort((x, y) => (y.reel?.uploadDate || "").localeCompare(x.reel?.uploadDate || ""))[0];
+// A tiny file for "new reel" notifications: the Android app polls it, and the site's sw.js reads `recent`.
+const byDate = [...entries].sort((x, y) => (y.reel?.uploadDate || "").localeCompare(x.reel?.uploadDate || ""));
+const newest = byDate[0];
+const recent = byDate.slice(0, 12).map((e) => ({ id: e.id, name: e.name, city: e.city, date: e.reel.uploadDate, poster: e.reel.poster }));
 writeFileSync(
   join(ROOT, "data", "latest.json"),
-  JSON.stringify({ count: chronological.length, id: newest?.id || "", name: newest?.name || "", city: newest?.city || "", date: newest?.reel?.uploadDate || "" }) + "\n"
+  JSON.stringify({ count: chronological.length, id: newest?.id || "", name: newest?.name || "", city: newest?.city || "", date: newest?.reel?.uploadDate || "", recent }) + "\n"
 );
 writeFileSync(join(ROOT, "data", "search-index.js"), `${banner}export const SEARCH_INDEX = ${JSON.stringify(searchIndex)};\n`);
 

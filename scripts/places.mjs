@@ -70,8 +70,10 @@ export function extractPlace(caption, transcript, handles = []) {
     }
   }
 
-  const located = cap.match(/מיקום\s*:\s*([^\n📍]+)/);
-  const cityHit = findCity(located?.[1]) || findCity(cap) || findCity(transcript);
+  const located = cap.match(/(?:מיקום|כתובת)\s*:\s*([^\n📍]+)/);
+  // Words of the reviews that contain a town's name: "עבר את מבחן הג׳וס" (בחן), "9 מעלות בחוץ" (מעלות), "באזור".
+  const speech = (transcript || "").replace(/\S*(?:מבחן|מעלות|אזור|נבחן|יפות?|יפה)\S*/g, " ");
+  const cityHit = findCity(located?.[1]) || findCity(cap) || findCity(speech);
   return {
     name,
     handle: placeHandle,

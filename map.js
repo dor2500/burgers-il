@@ -24,6 +24,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 const compact = new Intl.NumberFormat("he-IL", { notation: "compact", maximumFractionDigits: 1 });
+const monthYear = new Intl.DateTimeFormat("he-IL", { month: "numeric", year: "numeric" });
 const mapsLink = (p) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.approx ? p.query : `${p.name} ${p.address || p.city}`)}`;
 const wazeLink = (p) =>
@@ -96,7 +97,7 @@ function init() {
     const found = mapPlaces(items).map((p) => {
       const at = placeCoords(p, { PLACE_COORDS, EXACT_COORDS, APPROX_COORDS });
       if (!at) return null;
-      p.videos.sort((a, b) => (b.reel?.views || 0) - (a.reel?.views || 0));
+      p.videos.sort((a, b) => (b.reel?.uploadDate || "").localeCompare(a.reel?.uploadDate || "")); // newest first
       const cats = new Map();
       p.videos.forEach((v) => (v.categories || []).forEach((c) => cats.set(c, (cats.get(c) || 0) + 1)));
       return Object.assign(p, at, {
@@ -142,12 +143,19 @@ function init() {
           p.views ? ` · ▶ ${compact.format(p.views)} צפיות` : ""
         }</p>
         <div class="xpop-actions">
-          <button type="button" class="xbtn xbtn--primary" data-open="${esc(v.id)}">▶ צפו בטיזר</button>
+          <button type="button" class="xbtn xbtn--primary" data-open="${esc(v.id)}">▶ ${p.videos.length > 1 ? "הסרטון החדש" : "צפו בטיזר"}</button>
           <button type="button" class="xbtn" data-reveal="${esc(v.id)}">☰ הצג ברשימה</button>
           <button type="button" class="xbtn xbtn--visit${isVisited(p.query) ? " is-on" : ""}" data-visit="${esc(p.query)}" aria-pressed="${isVisited(p.query)}">${
             isVisited(p.query) ? "✓ אכלתי שם" : "＋ אכלתי שם"
           }</button>
         </div>
+        ${
+          p.videos.length > 1
+            ? `<div class="xpop-more"><b>כל הסרטונים מכאן</b>${p.videos
+                .map((x) => `<button type="button" data-open="${esc(x.id)}"><span>${esc(x.name.split(" — ")[1] || x.name)}</span><time>${x.reel?.uploadDate ? monthYear.format(new Date(x.reel.uploadDate)) : ""}</time></button>`)
+                .join("")}</div>`
+            : ""
+        }
         <div class="xpop-links">
           <a href="${esc(wazeLink(p))}" target="_blank" rel="noopener noreferrer">Waze ↗</a>
           <a href="${esc(mapsLink(p))}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>

@@ -20,7 +20,13 @@ export const CITY_COORDS = {
   "מבשרת ציון": [31.8, 35.15], "נס ציונה": [31.93, 34.8], "קיבוץ מגן": [31.3, 34.43], "יהוד": [32.03, 34.89],
   "ע׳ג׳ר": [33.27, 35.62], "בירייה": [32.97, 35.5], "קריית מוצקין": [32.84, 35.08], "נוף הגליל": [32.71, 35.32],
   "עפולה": [32.61, 35.29], "ראש פינה": [32.97, 35.54], "ערד": [31.26, 35.21], "מרום גולן": [33.13, 35.78],
-  "קריית ביאליק": [32.83, 35.09], "בחן": [32.36, 35.0], "חולון": [32.02, 34.78], "הרצליה": [32.166, 34.844]
+  "קריית ביאליק": [32.83, 35.09], "בחן": [32.36, 35.0], "חולון": [32.02, 34.78], "הרצליה": [32.166, 34.844],
+  "קדימה": [32.277, 34.913], "מעלות": [33.017, 35.271], "טייבה": [32.266, 35.009], "זכרון יעקב": [32.571, 34.953],
+  "עכו": [32.928, 35.076], "טבריה": [32.794, 35.533], "כרמיאל": [32.915, 35.296], "יקנעם": [32.659, 35.109],
+  "צפת": [32.965, 35.496], "הוד השרון": [32.15, 34.888], "רמת השרון": [32.146, 34.839], "בני ברק": [32.084, 34.834],
+  "לוד": [31.951, 34.888], "יבנה": [31.877, 34.739], "גדרה": [31.812, 34.778], "שוהם": [31.999, 34.946],
+  "קריית גת": [31.61, 34.764], "קריית ים": [32.85, 35.07], "נצרת": [32.7, 35.297], "בית שמש": [31.747, 34.988],
+  "עספיא": [32.718, 35.065], "דימונה": [31.069, 35.033], "מונקו": [43.7384, 7.4246]
 };
 
 /** "סניף חיפה" → "חיפה", "ת״א" → "תל אביב", "שאמוני (צרפת)" → "שאמוני". */
@@ -38,11 +44,18 @@ export function placeQuery(v) {
   return `${placeName(v)} ${cityKey(v.city)}`.trim();
 }
 
+/** Trips and round-ups that name a city without being about one venue there. */
+const NOT_A_VENUE = /סובב כינרת|קינוחי הפירות|הכי טוב/;
+/** A shawarma or pizza place in Israel is still a place he visited; doughnut rankings and food abroad are not pins. */
+const skipNonBurger = (v) =>
+  v.categories.includes("לא רק המבורגרים") &&
+  (ABROAD.has(v.regionId) || v.categories.includes("דירוגים והשוואות") || NOT_A_VENUE.test(v.name));
+
 /** Videos that belong on the map, grouped into one place per search text. */
 export function mapPlaces(videos) {
   const places = new Map();
   for (const v of videos) {
-    if (v.named === false || !v.city || v.categories.includes("לא רק המבורגרים")) continue;
+    if (v.named === false || !v.city || skipNonBurger(v)) continue;
     const city = cityKey(v.city);
     if (!city || /^(?:חו״ל|ארה״ב וקנדה|הצפון)$/.test(city)) continue;
     const q = placeQuery(v);
@@ -58,7 +71,7 @@ export function mapPlaces(videos) {
  */
 export function placeCoords(place, { PLACE_COORDS = {}, EXACT_COORDS = {}, APPROX_COORDS = {} } = {}) {
   const exact = PLACE_COORDS[place.query] || EXACT_COORDS[place.query];
-  if (exact) return { lat: exact[0], lng: exact[1], address: exact[2] || "", approx: false };
+  if (exact) return { lat: exact[0], lng: exact[1], address: exact[2] || "", approx: Boolean(exact[3]) };
   const approx = APPROX_COORDS[place.city];
   if (approx) return { lat: approx[0], lng: approx[1], address: approx[2] || place.city, approx: true };
   const centre = CITY_COORDS[place.city];

@@ -110,3 +110,8 @@ npm run check
 ## תנאי שימוש ופרטיות | Terms and Privacy
 
 [תנאי שימוש | Terms of Use](TERMS.md) · [מדיניות פרטיות | Privacy Policy](PRIVACY.md)
+
+## Map and notifications
+
+- A new reel that tags a place already labelled on the site gets that place's name and city, so it joins the same pin (`knownPlace` in `build-catalog.mjs`). `geocode-places.mjs` then locates new places: OpenStreetMap by default, Google when a key is set.
+- `notify.js` + `sw.js`: "new video" notifications in the browser while the site is open (there is no push server). `data/latest.json` feeds them and the Android app.

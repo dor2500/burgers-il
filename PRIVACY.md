@@ -31,6 +31,7 @@ dor2500 לא מפעיל שרת שאוסף מידע דרך הפרויקט, ולא
 הפרויקט עשוי לבקש גישה לאלה, לפי התכונות שבהן משתמשים:
 
 - מיקום
+- התראות
 
 ### מחיקה
 
@@ -67,6 +68,7 @@ The project may contact these services, depending on the features you use. Their
 The project may ask for access to these, depending on the features you use:
 
 - Location
+- Notifications
 
 ### Deletion
 
