@@ -106,3 +106,7 @@ npm run check
 - `finder.js` is the "מצאו לי המבורגר" dialog (also opened by `#find`).
 - `data/topics.js` holds the hand-checked kosher, vegan, gluten-free and cheese lists, taken from what each video or caption says. Add new places here.
 - `node scripts/build-guides.mjs` writes `guides/*/index.html`, `sitemap.xml` and the guide links in `index.html`. Run it before `stamp-version.mjs`; a city needs at least three places to get a page.
+
+## תנאי שימוש ופרטיות | Terms and Privacy
+
+[תנאי שימוש | Terms of Use](TERMS.md) · [מדיניות פרטיות | Privacy Policy](PRIVACY.md)
