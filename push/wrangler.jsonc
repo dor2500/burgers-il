@@ -1,0 +1,17 @@
+{
+  "name": "burgers-il-push",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": {
+    "SITE": "https://dor2500.github.io/burgers-il/",
+    "VAPID_PUBLIC": "BNnSbROI5egC0wGhvFpYcETq4Y9Zg2aMQ0uj8iaGjigxOGBtIt0r8vxOltuEngxSXKXKN6uJa_83cyAAg29J1SE"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "burgers-il-push", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "2501", "simple": { "limit": 10, "period": 60 } }
+  ]
+}

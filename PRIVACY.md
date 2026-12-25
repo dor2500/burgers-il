@@ -10,7 +10,7 @@
 
 ### בקצרה
 
-dor2500 לא מפעיל שרת שאוסף מידע דרך הפרויקט, ולא מוכר מידע. לא נמצאו בקוד הפרויקט פרסומות או כלי מעקב של dor2500.
+dor2500 לא מוכר מידע. השרת היחיד של הפרויקט שולח התראות על סרטונים חדשים, ושומר מידע רק על מי שהפעיל אותן. לא נמצאו בקוד הפרויקט פרסומות או כלי מעקב של dor2500.
 
 ### מה נשמר
 
@@ -24,6 +24,7 @@ dor2500 לא מפעיל שרת שאוסף מידע דרך הפרויקט, ולא
 - **OpenStreetMap / Nominatim**: חיפוש מקומות ומפות; מקבל את מה שחיפשת.
 - **Google Maps ו-Waze**: נפתחים כשלוחצים על ניווט.
 - **Instagram**: קישורים לסרטוני המקור.
+- **Cloudflare**: רק אם הפעלתם התראות באתר. נשמרים שם כתובת אקראית שהדפדפן יצר ותאריך ההפעלה, בלי שם או מייל; Cloudflare רואה את כתובת ה-IP שלך. ההתראה עצמה מגיעה דרך שירות ההתראות של הדפדפן (Google, Mozilla, Microsoft או Apple). כיבוי ההתראות באתר מוחק את הכתובת.
 - **GitHub**: הורדות, התקנה, בדיקת עדכונים ואירוח האתר; GitHub רואה את כתובת ה-IP שלך.
 
 ### הרשאות
@@ -47,7 +48,7 @@ dor2500 לא מפעיל שרת שאוסף מידע דרך הפרויקט, ולא
 
 ### In short
 
-dor2500 runs no server that collects data through this project, and does not sell data. No ads or tracking tools by dor2500 were found in the project's code.
+dor2500 does not sell data. The project's only server sends new-video notifications, and stores data only for people who turned them on. No ads or tracking tools by dor2500 were found in the project's code.
 
 ### What is stored
 
@@ -61,6 +62,7 @@ The project may contact these services, depending on the features you use. Their
 - **OpenStreetMap / Nominatim**: place search and maps; receives what you searched for.
 - **Google Maps and Waze**: opened when you tap navigation.
 - **Instagram**: links to the source videos.
+- **Cloudflare**: only if you turn on notifications on the site. It stores a random address created by your browser and the date, with no name or email; Cloudflare sees your IP address. The notification itself is delivered by your browser's push service (Google, Mozilla, Microsoft or Apple). Turning notifications off on the site deletes the address.
 - **GitHub**: downloads, installation, update checks and website hosting; GitHub sees your IP address.
 
 ### Permissions

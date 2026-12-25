@@ -1,8 +1,8 @@
 /**
  * Service worker: "new video" notifications only. It caches no pages.
  *
- * There is no push server. notify.js asks for a check every few minutes while the site is open, and an
- * installed copy in Chrome / Edge also gets a "periodicsync" from the browser now and then.
+ * push/worker.js sends an empty push when data/latest.json has a new video. This worker then reads that file
+ * and writes the notification.
  */
 const STATE = "burgers-il-notify";
 const SEEN = new URL("__seen", self.registration.scope).href;
@@ -16,12 +16,12 @@ const latest = async () => (await fetch(`data/latest.json?t=${Date.now()}`, { ca
 
 async function announce() {
   const { recent = [] } = await latest();
-  const seen = await readSeen();
+  const seen = (await readSeen()) || [];
   await writeSeen(recent.map((v) => v.id));
-  if (!seen) return;
-  const oldest = recent.filter((v) => seen.includes(v.id)).at(-1)?.date || "";
-  const fresh = recent.filter((v) => !seen.includes(v.id) && v.date >= oldest);
-  if (!fresh.length) return;
+  const oldest = recent.filter((v) => seen.includes(v.id)).at(-1)?.date || recent[0].date;
+  let fresh = recent.filter((v) => !seen.includes(v.id) && v.date >= oldest);
+  // Browsers require a notification for every push. Already seen on a visit just now: name the newest one.
+  if (!fresh.length) fresh = recent.slice(0, 1);
   const [v] = fresh;
   await self.registration.showNotification(fresh.length > 1 ? `${fresh.length} סרטונים חדשים ב-BURGERS.IL` : "סרטון חדש ב-BURGERS.IL", {
     body: fresh.length > 1 ? fresh.map((x) => x.name).join("\n") : [v.name, v.city].filter(Boolean).join(" · "),
@@ -35,11 +35,16 @@ async function announce() {
   });
 }
 
-addEventListener("periodicsync", (e) => e.tag === "new-video" && e.waitUntil(announce()));
+self.addEventListener("push", (e) =>
+  e.waitUntil(
+    announce().catch(() =>
+      self.registration.showNotification("סרטון חדש ב-BURGERS.IL", { body: "לחצו לצפייה", icon: "media/icons/icon-192.png", tag: "new-video", lang: "he", dir: "rtl", data: { url: "./#fresh" } })
+    )
+  )
+);
 
-// "check": look for new videos. "remember": everything up to now is old news (on sign-up and on each visit).
+// The page sends this on sign-up and on each visit: everything up to now is old news.
 self.addEventListener("message", (e) => {
-  if (e.data === "check") e.waitUntil(announce());
   if (e.data === "remember") e.waitUntil(latest().then(({ recent = [] }) => writeSeen(recent.map((v) => v.id))));
 });
 

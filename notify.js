@@ -1,17 +1,16 @@
 /**
- * "התראות על סרטון חדש", without a push server:
- *  - Android: the app (its own background check, NewReelWorker) is offered first.
- *  - A browser: sw.js compares data/latest.json with what was there before, every few minutes while the
- *    site is open, and from the background when the site is installed in Chrome / Edge.
+ * "התראות על סרטון חדש": Web Push, also when the site is closed. The sender is push/worker.js (Cloudflare);
+ * it only wakes sw.js, which reads data/latest.json and writes the notification.
  */
-const ON = "burgers_il_notify_v1";
-const EVERY_MS = 5 * 60e3;
+const API = "https://burgers-il-push.workers.dev";
+const KEY = "BNnSbROI5egC0wGhvFpYcETq4Y9Zg2aMQ0uj8iaGjigxOGBtIt0r8vxOltuEngxSXKXKN6uJa_83cyAAg29J1SE"; // public half of the key in the Worker
+const ON = "burgers_il_notify_v1"; // when this browser last registered
+const RENEW_MS = 7 * 864e5;
 const ua = navigator.userAgent;
 const inApp = /BurgersILApp/.test(ua);
-const isAndroid = /Android/.test(ua);
 const isIos = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-const supported = !isIos && "serviceWorker" in navigator && "Notification" in window;
-const APK = document.querySelector("a.app-dl")?.href;
+const embedded = /Instagram|FBAN|FBAV|TikTok/.test(ua);
+const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 const dialog = document.createElement("dialog");
 dialog.className = "notify";
@@ -20,48 +19,58 @@ document.body.appendChild(dialog);
 dialog.addEventListener("click", (e) => (e.target === dialog || e.target.closest(".notify-close")) && dialog.close());
 dialog.addEventListener("keydown", (e) => e.key === "Escape" && dialog.close());
 
-const isOn = () => supported && !inApp && localStorage.getItem(ON) === "1" && Notification.permission === "granted";
+const isOn = () => supported && !inApp && Boolean(localStorage.getItem(ON)) && Notification.permission === "granted";
+const keyBytes = Uint8Array.from(atob(KEY.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
-let timer = 0;
-async function start() {
+async function tell(path, sub) {
+  const res = await fetch(`${API}/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endpoint: sub.endpoint }),
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+}
+
+/** Registers this browser with its push service and with the Worker. Safe to repeat. */
+async function subscribe() {
   await navigator.serviceWorker.register("sw.js");
   const reg = await navigator.serviceWorker.ready;
   reg.active.postMessage("remember");
-  clearInterval(timer);
-  timer = setInterval(() => isOn() && reg.active.postMessage("check"), EVERY_MS);
-  // Granted only to an installed site; elsewhere the check while the site is open is what there is.
-  await reg.periodicSync?.register("new-video", { minInterval: 3 * 36e5 }).catch(() => {});
+  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes }));
+  await tell("subscribe", sub);
+  localStorage.setItem(ON, String(Date.now()));
 }
 
 async function turnOn() {
   if ((await Notification.requestPermission()) !== "granted") return "denied";
-  await start();
-  localStorage.setItem(ON, "1");
+  await subscribe();
   return "on";
 }
 
 async function turnOff() {
   localStorage.removeItem(ON);
-  clearInterval(timer);
-  await (await navigator.serviceWorker.getRegistration())?.unregister();
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (sub) {
+    await tell("unsubscribe", sub).catch(() => {}); // the Worker drops a dead address by itself
+    await sub.unsubscribe();
+  }
+  await reg?.unregister();
 }
 
 const btn = (cls, text) => `<button type="button" class="${cls}">${text}</button>`;
 const SCREENS = {
-  android: [
-    "לקבל התראה כשעולה סרטון חדש?",
-    "האפליקציה שלנו בודקת כל כמה שעות אם עלה סרטון ושולחת התראה, גם כשהיא סגורה.",
-    `<a class="notify-go" href="${APK}">הורדת האפליקציה</a>${btn("notify-on", "רק בדפדפן")}`
-  ],
   offer: [
     "לקבל התראה כשעולה סרטון חדש?",
-    "כשהאתר פתוח בלשונית, גם אם אתם בחלון אחר, תקבלו הודעה על כל סרטון חדש שנכנס.",
+    "נשלח הודעה כשסרטון חדש נכנס לאתר, גם כשהאתר סגור. בלי הרשמה ובלי מייל, ואפשר לכבות בכל רגע.",
     btn("notify-go notify-on", "הפעלת התראות")
   ],
-  on: ["ההתראות פעילות", "השאירו את האתר פתוח בלשונית, ותקבלו הודעה כשנכנס סרטון חדש.", btn("notify-off", "כיבוי ההתראות")],
+  on: ["ההתראות פעילות", "כשסרטון חדש ייכנס לאתר תקבלו הודעה במכשיר הזה, גם כשהאתר סגור.", btn("notify-off", "כיבוי ההתראות")],
   denied: ["ההתראות חסומות בדפדפן", "כדי להפעיל: לחצו על הסמל שליד כתובת האתר, אפשרו התראות ונסו שוב.", ""],
   app: ["האפליקציה כבר שולחת התראות", "אם הן לא מגיעות, אפשרו התראות ל-BURGERS.IL בהגדרות הטלפון.", ""],
-  ios: ["באייפון עוד אין התראות", "ההתראות זמינות כרגע באנדרואיד ובמחשב. הסרטונים החדשים תמיד מופיעים באתר תחת ״חם מהגריל״.", ""],
+  ios: ["באייפון צריך קודם להוסיף למסך הבית", "פתחו את האתר ב-Safari, לחצו על שיתוף ובחרו ״הוספה למסך הבית״. אחר כך פתחו את האתר מהסמל החדש ולחצו שוב על ״התראות על סרטון חדש״.", ""],
+  embedded: ["פתחו את האתר בדפדפן", "הדפדפן שבתוך האפליקציה לא תומך בהתראות. פתחו את התפריט, בחרו פתיחה בדפדפן ונסו שוב.", ""],
   unsupported: ["הדפדפן הזה לא תומך בהתראות", "נסו ב-Chrome, Edge או Firefox מעודכן.", ""],
   error: ["ההפעלה לא הצליחה", "בדקו את החיבור לאינטרנט ונסו שוב.", btn("notify-go notify-on", "ניסיון נוסף")]
 };
@@ -87,12 +96,17 @@ const paint = () => buttons.forEach((b) => (b.textContent = isOn() ? "ההתרא
 buttons.forEach((b) =>
   b.addEventListener("click", () => {
     if (inApp) return show("app");
-    if (isIos) return show("ios");
     if (isOn()) return show("on");
-    if (isAndroid && APK) return show("android");
-    if (!supported) return show("unsupported");
+    if (embedded) return show("embedded");
+    if (!supported) return show(isIos ? "ios" : "unsupported");
     show(Notification.permission === "denied" ? "denied" : "offer");
   })
 );
 paint();
-if (isOn()) start().catch(() => {});
+// Keep it alive: browsers may replace the address, and every visit marks the current videos as seen.
+if (isOn())
+  navigator.serviceWorker.getRegistration().then(async (reg) => {
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub || Date.now() - Number(localStorage.getItem(ON)) > RENEW_MS) return subscribe();
+    reg.active?.postMessage("remember");
+  }).catch(() => {});

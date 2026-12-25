@@ -114,4 +114,5 @@ npm run check
 ## Map and notifications
 
 - A new reel that tags a place already labelled on the site gets that place's name and city, so it joins the same pin (`knownPlace` in `build-catalog.mjs`). `geocode-places.mjs` then locates new places: OpenStreetMap by default, Google when a key is set.
-- `notify.js` + `sw.js`: "new video" notifications in the browser while the site is open (there is no push server). `data/latest.json` feeds them and the Android app.
+- `notify.js` + `sw.js` + `push/` (a Cloudflare Worker with a D1 database, free plan): "new video" notifications, also when the site is closed. The Worker reads `data/latest.json` every five minutes and wakes the subscribed browsers. The Android app polls the same file by itself.
+- Deploy the Worker from `push/`: `npx wrangler deploy`. Its `VAPID_PRIVATE` secret is not in the repo; replacing it cancels every existing subscription.
