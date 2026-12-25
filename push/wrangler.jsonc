@@ -9,7 +9,7 @@
     "VAPID_PUBLIC": "BNnSbROI5egC0wGhvFpYcETq4Y9Zg2aMQ0uj8iaGjigxOGBtIt0r8vxOltuEngxSXKXKN6uJa_83cyAAg29J1SE"
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "burgers-il-push", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "burgers-il-push", "database_id": "6bd8bbe6-a91e-40eb-b1f9-5655eaddf34d", "migrations_dir": "migrations" }
   ],
   "ratelimits": [
     { "name": "LIMIT", "namespace_id": "2501", "simple": { "limit": 10, "period": 60 } }
