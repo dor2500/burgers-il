@@ -2,7 +2,7 @@
  * "התראות על סרטון חדש": Web Push, also when the site is closed. The sender is push/worker.js (Cloudflare);
  * it only wakes sw.js, which reads data/latest.json and writes the notification.
  */
-const API = "https://burgers-il-push.workers.dev";
+const API = "https://burgers-il-push.burgers-il.workers.dev";
 const KEY = "BNnSbROI5egC0wGhvFpYcETq4Y9Zg2aMQ0uj8iaGjigxOGBtIt0r8vxOltuEngxSXKXKN6uJa_83cyAAg29J1SE"; // public half of the key in the Worker
 const ON = "burgers_il_notify_v1"; // when this browser last registered
 const RENEW_MS = 7 * 864e5;
