@@ -118,7 +118,8 @@ $timer.Add_Tick({
   $secs = [int]((Get-Date) - $script:started).TotalSeconds
   if (-not $script:proc.HasExited) {
     $step = "מחפש סרטונים חדשים באינסטגרם"
-    if ($all -match "new videos: [1-9]") { $step = "מוריד ומכין טיזרים לסרטונים החדשים" }
+    if ($all -match "refreshing the numbers") { $step = "מעדכן צפיות ולייקים של הסרטונים האחרונים" }
+    if ($all -match "stats: \d+ videos from their own pages" -and $all -match "new videos: [1-9]") { $step = "מוריד ומכין טיזרים לסרטונים החדשים" }
     if ($all -match "stamped") { $step = "מעלה לאתר" }
     $status.ForeColor = $text
     $status.Text = "$step… ($secs שניות)"
@@ -133,7 +134,7 @@ $timer.Add_Tick({
     $status.Text = "✓ נוספו $($Matches[1]) סרטונים חדשים לאתר. הם יופיעו בו בעוד כדקה."
   } elseif ($all -match "new videos: 0") {
     $status.ForeColor = [System.Drawing.Color]::FromArgb(74, 222, 128)
-    $status.Text = "✓ אין סרטונים חדשים. האתר מעודכן."
+    $status.Text = "✓ אין סרטונים חדשים. הצפיות והלייקים של האחרונים עודכנו."
   } elseif ($all -match "another scan is running") {
     $status.ForeColor = [System.Drawing.Color]::FromArgb(251, 191, 36)
     $status.Text = "סריקה אחרת כבר רצה עכשיו. נסו שוב בעוד כמה דקות."
