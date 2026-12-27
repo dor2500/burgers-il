@@ -1,7 +1,8 @@
 /**
  * "דירוג הרשתות": the challenge that tastes and scores all 13 burger chains, an episode a day from 28.12.2026.
  * Counts down to the first episode, ranks the chains as scores come in (data/chains.js), and lets the visitor
- * guess the top three. The guess stays in this browser.
+ * guess the top three. The guess stays in this browser. Below, an archive of all the chains holds the videos made
+ * before the challenge, apart from the episodes so nobody takes them for one.
  */
 import { CHAINS, START, TRAILER } from "./data/chains.js";
 import { VIDEOS } from "./data/videos.js";
@@ -39,7 +40,7 @@ function init() {
   const list = CHAINS.map((c) => {
     const video = findEpisode(c);
     const older = VIDEOS.filter((v) => v !== video && v.shortcode !== TRAILER && v.reel?.teaser && c.match.test(v.name));
-    return { ...c, video, older: older.map((v) => v.id) };
+    return { ...c, video, older };
   });
   const byId = new Map(list.map((c) => [c.id, c]));
   const scored = list.filter((c) => c.score != null).sort((a, b) => b.score - a.score);
@@ -89,12 +90,10 @@ function init() {
         const pick = guess.indexOf(c.id);
         const badge = at < 0 ? "" : `<span class="ch-place">${MEDALS[at] || at + 1}</span>`;
         const state =
-          c.score != null ? `<span class="ch-score">${esc(c.score)}</span>` : `<span class="ch-wait">${c.video ? "הציון בפרק" : "טרם דורג"}</span>`;
+          c.score != null ? `<span class="ch-score">${esc(c.score)}</span>` : (c.video ? `<span class="ch-wait">הציון בפרק</span>` : "");
         const watch = c.video
           ? `<button type="button" class="ch-link" data-open="${esc(c.video.id)}">▶ לפרק</button>`
-          : c.older.length
-            ? `<button type="button" class="ch-link" data-older="${c.id}">${c.older.length === 1 ? "סרטון קודם" : `${c.older.length} סרטונים קודמים`}</button>`
-            : "";
+          : `<span class="ch-soon">הפרק עוד לא עלה</span>`;
         const label = pick >= 0 ? `מקום ${pick + 1} בניחוש שלכם, לחצו להסרה` : "הוסיפו לניחוש שלכם";
         return `<li class="ch-card${at === 0 ? " is-first" : ""}${pick >= 0 ? " is-picked" : ""}">
           <div class="ch-img"><img src="media/chains/${c.id}.jpg" alt="" loading="lazy" decoding="async" />${badge}</div>
@@ -107,6 +106,46 @@ function init() {
       })
       .join("");
   }
+
+  /* ---------- the archive: every chain, with what the page made about it before the challenge ---------- */
+
+  function paintArchive(id) {
+    const c = byId.get(id);
+    $(".ch-tabs").innerHTML = list
+      .map(
+        (o) =>
+          `<button type="button" class="ch-tab" data-chain="${o.id}" aria-pressed="${o.id === id}"><bdi>${esc(o.name)}</bdi> <span>${o.older.length}</span></button>`
+      )
+      .join("");
+    const n = c.older.length;
+    const count = n === 0 ? "עוד לא היה באתר סרטון על הרשת הזאת. הפרק באתגר יהיה הראשון." : n === 1 ? "סרטון אחד מלפני האתגר" : `${n} סרטונים מלפני האתגר`;
+    $(".ch-chain").innerHTML = `
+      <img class="ch-chain-img" src="media/chains/${c.id}.jpg" alt="" loading="lazy" decoding="async" />
+      <div>
+        <h4>${esc(c.name)}</h4>
+        <p>${count}</p>
+        <p>${c.score != null ? `הציון באתגר: <strong>${esc(c.score)}</strong>` : c.video ? "הפרק באתגר כבר עלה" : "הפרק באתגר עוד לא עלה"}</p>
+      </div>`;
+    $(".ch-old").innerHTML = c.older
+      .map(
+        (v) => `<li><button type="button" class="ct-video" data-open="${esc(v.id)}">
+          <img src="${esc(v.reel.poster)}" alt="" loading="lazy" decoding="async" />
+          <span class="ct-video-year">${esc((v.reel.uploadDate || "").slice(0, 4))}</span>
+          <span class="ct-video-name">${esc(v.name)}</span>
+        </button></li>`
+      )
+      .join("");
+    $(".ch-old").scrollLeft = 0;
+  }
+
+  $(".ch-archive").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b?.dataset.open) fire("burgers:open", b.dataset.open);
+    if (b?.dataset.chain) {
+      paintArchive(b.dataset.chain);
+      $(`[data-chain="${b.dataset.chain}"]`).focus({ preventScroll: true });
+    }
+  });
 
   function paintGuess() {
     $(".ch-podium").innerHTML = MEDALS.map((m, i) => {
@@ -137,7 +176,6 @@ function init() {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.open) fire("burgers:open", b.dataset.open);
-    if (b.dataset.older) fire("burgers:reels", { ids: byId.get(b.dataset.older).older });
     const id = b.dataset.pick;
     if (!id) return;
     if (guess.includes(id)) setGuess(guess.filter((g) => g !== id));
@@ -173,6 +211,7 @@ function init() {
   paintStatus();
   paintBoard();
   paintGuess();
+  paintArchive(ranked[0].id);
   if (Date.now() < startAt) {
     const timer = setInterval(() => {
       paintStatus();
