@@ -90,6 +90,12 @@ export const KNOWLEDGE = [
       <p>הודעות על מפגשים והגרלות עולות קודם ב<a href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer">אינסטגרם</a>.</p>`
   },
   {
+    id: "whatsapp",
+    patterns: [/ווא?טסאפ|ווא?צאפ|ווצ|whats ?app|קבוצה של (העמוד|הערוץ)/i],
+    answer: () => `
+      <p>💬 יש לעמוד קבוצת וואטסאפ. <a href="https://chat.whatsapp.com/BRZ1yCrRYAfGNWYhag8kRb" target="_blank" rel="noopener noreferrer">להצטרפות לקבוצה ←</a></p>`
+  },
+  {
     id: "recommend",
     patterns: [/איך (ממליצים|להמליץ|שולחים)|להמליץ לך|שיתוף פעולה|לפרסם|ליצור קשר|contact|collab/i],
     answer: () => `

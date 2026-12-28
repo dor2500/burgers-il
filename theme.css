@@ -2437,3 +2437,22 @@ kbd {
     height: 116px;
   }
 }
+
+/* WhatsApp group button: dark text, white on this green is too faint to read */
+.btn-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: #25d366;
+  color: #06210f;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform var(--transition), filter var(--transition);
+}
+
+.btn-whatsapp:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}

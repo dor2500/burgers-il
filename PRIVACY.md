@@ -24,6 +24,7 @@ dor2500 לא מוכר מידע. השרת היחיד של הפרויקט שולח
 - **OpenStreetMap / Nominatim**: חיפוש מקומות ומפות; מקבל את מה שחיפשת.
 - **Google Maps ו-Waze**: נפתחים כשלוחצים על ניווט.
 - **Instagram**: קישורים לסרטוני המקור.
+- **WhatsApp**: קישור להצטרפות לקבוצה של העמוד. חברי הקבוצה רואים את מספר הטלפון שלכם.
 - **Cloudflare**: רק אם הפעלתם התראות באתר. נשמרים שם כתובת אקראית שהדפדפן יצר ותאריך ההפעלה, בלי שם או מייל; Cloudflare רואה את כתובת ה-IP שלך. ההתראה עצמה מגיעה דרך שירות ההתראות של הדפדפן (Google, Mozilla, Microsoft או Apple). כיבוי ההתראות באתר מוחק את הכתובת.
 - **GitHub**: הורדות, התקנה, בדיקת עדכונים ואירוח האתר; GitHub רואה את כתובת ה-IP שלך.
 
@@ -62,6 +63,7 @@ The project may contact these services, depending on the features you use. Their
 - **OpenStreetMap / Nominatim**: place search and maps; receives what you searched for.
 - **Google Maps and Waze**: opened when you tap navigation.
 - **Instagram**: links to the source videos.
+- **WhatsApp**: a link to join the page's group. Group members can see your phone number.
 - **Cloudflare**: only if you turn on notifications on the site. It stores a random address created by your browser and the date, with no name or email; Cloudflare sees your IP address. The notification itself is delivered by your browser's push service (Google, Mozilla, Microsoft or Apple). Turning notifications off on the site deletes the address.
 - **GitHub**: downloads, installation, update checks and website hosting; GitHub sees your IP address.
 
