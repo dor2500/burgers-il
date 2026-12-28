@@ -8,7 +8,8 @@
     "fetch-reels": "bash scripts/fetch-reels.sh",
     "catalog": "node scripts/build-catalog.mjs",
     "transcribe": "python scripts/transcribe.py",
-    "serve": "python -m http.server 5180"
+    "serve": "python -m http.server 5180",
+    "reviews": "cd reviews && echo y | npx wrangler d1 migrations apply burgers-il-reviews --local && npx wrangler dev --port 8788 --var ORIGIN:http://localhost:5180 --var SALT:local --var ADMIN_KEY:local"
   },
   "engines": {
     "node": ">=18"

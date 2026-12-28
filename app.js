@@ -3,6 +3,7 @@ import { EPISODE_TOTAL, TEASER_SECONDS, VIDEOS } from "./data/videos.js";
 import { canonicalCity, expandCities } from "./data/places-data.js";
 import { normalize } from "./search-core.js";
 import { isVisited, placeKey, toggleVisited } from "./visited.js";
+import { ratingChip, reviewsPanel } from "./reviews.js";
 
 const FAVORITES_KEY = "burgers_il_favorites_v1";
 const INSTAGRAM_PROFILE = "https://www.instagram.com/burgers.il/";
@@ -647,6 +648,7 @@ function createCardElement(item, staggerIndex = 0) {
         ${handle ? `<a class="card-handle" dir="ltr" href="https://www.instagram.com/${encodeURIComponent(handle)}/" target="_blank" rel="noopener noreferrer">@${escapeHtml(handle)}</a>` : ""}
       </div>
       <div class="card-categories">${renderCategoryBadges(item.categories)}</div>
+      ${ratingChip(placeKey(item), item.name.split(" — ")[0])}
       <div class="card-actions">
         <a class="btn-reel" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">
           ${ICONS.instagram}
@@ -1227,6 +1229,7 @@ function openPlace(item) {
   els.modalBody.innerHTML = "";
   const card = createCardElement(item, 0);
   els.modalBody.appendChild(card);
+  if (placeKey(item)) els.modalBody.appendChild(reviewsPanel(placeKey(item), item.name));
   els.modalCloseBtn.focus();
   card.querySelector(".card-media")?.__player?.play();
   history.replaceState(null, "", `${location.pathname}${location.search}#${item.id}`);
@@ -1368,6 +1371,7 @@ function pickRandomRestaurant() {
       dispatchEvent(new CustomEvent("burgers:picked", { detail: chosen.id }));
       els.modalBody.appendChild(extras);
       card.querySelector(".card-media")?.__player?.play();
+      if (placeKey(chosen)) els.modalBody.appendChild(reviewsPanel(placeKey(chosen), chosen.name));
       launchConfetti();
     }
   }, 65);

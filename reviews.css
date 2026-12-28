@@ -1,0 +1,321 @@
+/* ==========================================================================
+   Visitors' ratings and reviews (reviews.js). The dialog's frame comes from .notify in theme.css.
+   ========================================================================== */
+
+.rv-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rv-chip:hover {
+  border-color: var(--bun-gold);
+}
+
+.rv-chip b {
+  color: var(--cheese-glow);
+  font-size: 1.05rem;
+}
+
+.rv-done {
+  color: #4ade80;
+  font-size: 0.8rem;
+}
+
+/* The place's own window shows the full panel under the card. */
+.modal-body .rv-chip {
+  display: none;
+}
+
+.modal-body .rv {
+  margin-top: 18px;
+}
+
+.rv h3 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 900;
+}
+
+.rv .rv-total {
+  margin: 2px 0 12px;
+  color: var(--text-secondary);
+}
+
+.rv-total strong {
+  color: var(--cheese-glow);
+  font-size: 1.2rem;
+}
+
+.rv fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rv legend,
+.rv-field > span {
+  display: block;
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 700;
+}
+
+.rv-field small {
+  display: inline;
+  margin: 0;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.rv-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.rv-row label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  font-size: 1.9rem;
+  cursor: pointer;
+}
+
+.rv-row label span {
+  opacity: 0.45;
+  filter: grayscale(1);
+  transition: opacity var(--transition), filter var(--transition), transform var(--transition);
+}
+
+.rv-row label.is-on span {
+  opacity: 1;
+  filter: none;
+}
+
+.rv-row label:hover span {
+  transform: scale(1.12);
+}
+
+.rv-row input,
+.rv-tags input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.rv-row label:has(:focus-visible),
+.rv-tags label:has(:focus-visible) {
+  outline: 3px solid var(--cheese-glow);
+  outline-offset: 2px;
+}
+
+.rv-word {
+  margin-inline-start: 8px;
+  color: var(--cheese-glow);
+  font-weight: 800;
+}
+
+.rv-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.rv-form[hidden] {
+  display: none;
+}
+
+.rv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rv-tags label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: var(--bg-card);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.rv-tags label:has(:checked) {
+  border-color: transparent;
+  background: var(--bun-gold);
+  color: #1a0f00;
+}
+
+.rv-field textarea,
+.rv-field input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid #71717a;
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 1rem; /* below 16px, iPhones zoom in on focus */
+  resize: vertical;
+}
+
+.rv-field ::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.rv .rv-rules {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.rv-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rv-acts button,
+.rv-close {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rv-acts .rv-send {
+  border-color: transparent;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #09090b;
+}
+
+.rv-acts .rv-send:disabled {
+  opacity: 0.6;
+}
+
+.rv .rv-msg {
+  margin: 10px 0 0;
+  color: #4ade80;
+  font-weight: 700;
+}
+
+.rv-msg:empty {
+  display: none;
+}
+
+.rv .rv-msg.is-bad {
+  color: #fca5a5;
+}
+
+.rv-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rv-list li {
+  padding: 14px 0 6px;
+  border-top: 1px solid var(--hairline-strong);
+}
+
+.rv-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.rv-by time {
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.rv-given {
+  color: var(--cheese-glow);
+  font-weight: 800;
+}
+
+.rv-list p {
+  margin: 6px 0;
+  color: var(--text-primary);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.rv-given-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.rv-report {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.82rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rv-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rv-close {
+  flex-shrink: 0;
+  width: 46px;
+  padding: 0;
+}
+
+.crowd[hidden] {
+  display: none;
+}
+
+.ch-card .rv-chip {
+  justify-content: center;
+  padding-inline: 8px;
+  text-align: center;
+}

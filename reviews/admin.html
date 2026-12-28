@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ניהול ביקורות</title>
+<style>
+  body { margin: 0; padding: 24px 16px; background: #09090b; color: #fafafa; font: 16px/1.5 Heebo, Arial, sans-serif; }
+  main { max-width: 720px; margin: auto; }
+  h1 { font-size: 1.5rem; }
+  form, .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #52525b; border-radius: 10px; background: #18181d; color: inherit; font: inherit; }
+  button { min-height: 44px; padding: 0 16px; border: 1px solid #52525b; border-radius: 10px; background: #23232a; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+  button.del { border-color: #ef4444; color: #fca5a5; }
+  ul { padding: 0; list-style: none; }
+  li { margin-bottom: 12px; padding: 14px; border: 1px solid #3f3f46; border-radius: 14px; background: #18181d; }
+  li.flag { border-color: #f59e0b; }
+  p { margin: 6px 0 10px; overflow-wrap: anywhere; }
+  small { color: #a1a1aa; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ניהול ביקורות</h1>
+  <form id="login"><input id="key" type="password" autocomplete="current-password" placeholder="מפתח הניהול" aria-label="מפתח הניהול"><button>כניסה</button></form>
+  <p id="msg" role="status"></p>
+  <ul id="list"></ul>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let key = localStorage.getItem("key") || "";
+  const call = async (action, body = {}) => {
+    const res = await fetch("/admin/" + action, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(res.status === 401 ? "המפתח לא נכון" : "הפעולה לא הצליחה (" + res.status + ")");
+    return res.json();
+  };
+  const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || "" });
+  async function load() {
+    try {
+      const rows = await call("list");
+      localStorage.setItem("key", key);
+      $("login").hidden = true;
+      $("login").style.display = "none";
+      $("msg").textContent = rows.length ? rows.length + " דירוגים וביקורות. מוסתרים ומדווחים מופיעים קודם." : "עוד אין ביקורות.";
+      $("list").replaceChildren(...rows.map((r) => {
+        const li = el("li", "", r.hidden || r.reports ? "flag" : "");
+        const state = [r.hidden && "מוסתרת", r.reports && r.reports + " דיווחים"].filter(Boolean).join(" · ");
+        const acts = el("div", "", "acts");
+        const add = (label, action, cls) => {
+          const b = el("button", label, cls);
+          b.onclick = async () => {
+            if (action === "delete" && !confirm("למחוק את הדירוג והביקורת לגמרי?")) return;
+            b.disabled = true;
+            try { await call(action, { id: r.id }); await load(); } catch (e) { $("msg").textContent = e.message; b.disabled = false; }
+          };
+          acts.append(b);
+        };
+        if (r.hidden || r.reports) add("בסדר, להשאיר באתר", "approve");
+        if (!r.hidden && r.text) add("להסתיר את הטקסט", "hide");
+        add("למחוק", "delete", "del");
+        li.append(el("strong", r.place + " · " + r.stars + "/5"), el("p", r.text || "(דירוג בלי טקסט)"), el("small", [r.name || "בלי שם", new Date(r.created).toLocaleString("he-IL"), state].filter(Boolean).join(" · ")), acts);
+        return li;
+      }));
+    } catch (e) { $("msg").textContent = e.message; }
+  }
+  $("login").onsubmit = (e) => { e.preventDefault(); key = $("key").value.trim(); load(); };
+  if (key) load();
+</script>
+</body>
+</html>

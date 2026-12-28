@@ -1,0 +1,14 @@
+{
+  "name": "burgers-il-reviews",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": { "ORIGIN": "https://dor2500.github.io" },
+  // Secrets: SALT (hashes visitors' addresses) and ADMIN_KEY (the /admin page).
+  "d1_databases": [
+    { "binding": "DB", "database_name": "burgers-il-reviews", "database_id": "local", "migrations_dir": "migrations" }
+  ],
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "2502", "simple": { "limit": 20, "period": 60 } }
+  ]
+}

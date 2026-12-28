@@ -6,6 +6,7 @@
  */
 import { CHAINS, START, TRAILER } from "./data/chains.js";
 import { VIDEOS } from "./data/videos.js";
+import { ratingChip } from "./reviews.js";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
@@ -100,6 +101,7 @@ function init() {
           <div class="ch-row"><strong>${esc(c.name)}</strong>${state}</div>
           <div class="ch-acts">
             <button type="button" class="ch-pick" data-pick="${c.id}" aria-pressed="${pick >= 0}" aria-label="${esc(c.name)}: ${label}">${pick >= 0 ? `${MEDALS[pick]} הניחוש שלי` : "+ לניחוש"}</button>
+            ${ratingChip(`chain:${c.id}`, c.name)}
             ${watch}
           </div>
         </li>`;

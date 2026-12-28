@@ -20,6 +20,10 @@
 
 אסור להשתמש בפרויקט לפעילות לא חוקית, לפגיעה באחרים, לגישה לא מורשית למערכות או להפרת זכויות יוצרים ופרטיות.
 
+### 3א. ביקורות של גולשים
+
+ביקורות מתפרסמות מיד ובלי אישור מראש, והן דעתם של הכותבים בלבד. כתבו רק על מה שחוויתם בעצמכם, בלי קללות, פרסומות, פרטים אישיים או טענות שקריות. אפשר לדווח על ביקורת בכפתור ״דיווח״, ומותר להסתיר או למחוק כל ביקורת.
+
 ### 4. צדדים שלישיים וסימני מסחר
 
 הפרויקט עצמאי, ואינו קשור לגופים האלה או מאושר על ידם: בעלי הסקירות, הסרטונים ובתי העסק המוצגים. שמות, סימני מסחר, שירותים ותכנים של אחרים שייכים לבעליהם, ותנאי השימוש שלהם חלים עליהם.
@@ -55,6 +59,10 @@ No open-source licence has been chosen for this project, so all rights in dor250
 ### 3. Prohibited use
 
 Do not use the project for unlawful activity, to harm others, to access systems without authorisation, or to infringe copyright or privacy.
+
+### 3a. Visitor reviews
+
+Reviews are published immediately, without prior approval, and are the opinion of their writers only. Write only about your own experience, with no abuse, advertising, personal details or false claims. Any review can be reported with the "דיווח" button, and any review may be hidden or deleted.
 
 ### 4. Third parties and trademarks
 
