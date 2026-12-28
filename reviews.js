@@ -8,7 +8,7 @@ import { VIDEOS } from "./data/videos.js";
 import { placeKey } from "./visited.js";
 
 const local = ["localhost", "127.0.0.1"].includes(location.hostname);
-const API = local ? "http://localhost:8788" : "https://burgers-il-reviews.burgers-il.workers.dev";
+export const API = local ? "http://localhost:8788" : "https://burgers-il-reviews.burgers-il.workers.dev";
 const MINE = "burgers_il_reviews_v1";
 const DEVICE = "burgers_il_reviews_device";
 const ENOUGH = 3; // ratings before a score is shown: one person must not decide a place's score

@@ -9,6 +9,7 @@ import { CITY_REGIONS, findCity } from "./data/places-data.js";
 import { VIDEOS } from "./data/videos.js";
 import { EXPLAIN_RE, computeStats, matchKnowledge } from "./chat-knowledge.js";
 import { detectOpinion, findPlaceVideos, summarizeVideo } from "./chat-opinion.js";
+import { API } from "./reviews.js";
 import { hasPlace, hasWord, normalize, stripPrefix } from "./search-core.js";
 
 const STATS = computeStats(VIDEOS);
@@ -285,6 +286,8 @@ async function searchWikipedia(question) {
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+/** Links may come from a saved conversation, which anyone could have written: web addresses only. */
+const link = (url) => (/^https?:\/\//i.test(url) ? esc(url) : "");
 const compact = new Intl.NumberFormat("he-IL", { notation: "compact", maximumFractionDigits: 1 });
 
 const SUGGESTIONS = ["מה אפשר לעשות באתר?", "מה אתה חושב על דיקסי?", "המבורגר מומלץ ביפן", "סמאש בחיפה", "מי מאחורי העמוד?", "מה זו סדרת 30 הימים?", "המבורגר כשר בתל אביב", "מה ההבדל בין סמאש לרגיל?", "מה הכי נצפה?", "איזו מידת עשייה?"];
@@ -419,13 +422,13 @@ function videoCard(v) {
     </button>`;
 }
 
-function verifiedReply(q, hits) {
+function verifiedReply(q, videos, total) {
   const where = q.place ? ` ב${esc(q.place.city)}` : "";
-  const top = hits.slice(0, MAX_LOCAL).map(({ entry }) => videoCard(entry.v)).join("");
-  const more = hits.length > MAX_LOCAL ? `<button type="button" class="chat-link" data-search="${esc(q.text)}">הצג את כל ${hits.length} התוצאות באתר ←</button>` : "";
+  const top = videos.map(videoCard).join("");
+  const more = total > MAX_LOCAL ? `<button type="button" class="chat-link" data-search="${esc(q.text)}">הצג את כל ${total} התוצאות באתר ←</button>` : "";
   return `
     <p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p>
-    <p>מצאתי ${hits.length === 1 ? "סרטון אחד" : `${hits.length} סרטונים`} של הערוץ${where}:</p>
+    <p>מצאתי ${total === 1 ? "סרטון אחד" : `${total} סרטונים`} של הערוץ${where}:</p>
     <div class="chat-cards">${top}</div>${more}`;
 }
 
@@ -450,9 +453,9 @@ function webReply(q, placeName, web) {
         ${it.chain ? `<span class="chat-web-chain">רשת</span>` : ""}
         <small>${esc([it.street, it.city].filter(Boolean).join(", "))}</small>
         <span class="chat-web-links">
-          <a href="${esc(it.maps)}" target="_blank" rel="noopener noreferrer">מפה</a>
-          ${it.website ? `<a href="${esc(it.website)}" target="_blank" rel="noopener noreferrer">אתר</a>` : ""}
-          <a href="${esc(it.osm)}" target="_blank" rel="noopener noreferrer">OSM</a>
+          <a href="${link(it.maps)}" target="_blank" rel="noopener noreferrer">מפה</a>
+          ${it.website ? `<a href="${link(it.website)}" target="_blank" rel="noopener noreferrer">אתר</a>` : ""}
+          <a href="${link(it.osm)}" target="_blank" rel="noopener noreferrer">OSM</a>
         </span>
       </li>`
     )
@@ -497,8 +500,8 @@ function summaryHtml(video) {
     </div>`;
 }
 
-async function opinionReply(subject) {
-  const videos = findPlaceVideos(VIDEOS, subject);
+async function opinionReply(subject, pin) {
+  const videos = byIds(await pin("videos", () => findPlaceVideos(VIDEOS, subject).map((v) => v.id)));
   if (videos.length) {
     const shown = videos.slice(0, MAX_OPINION_VIDEOS);
     const name = esc(videos[0].name.split(" — ")[0]);
@@ -512,7 +515,7 @@ async function opinionReply(subject) {
   // Never covered by the channel: say so plainly, then look the place up on the web (unverified).
   let web = { items: [] };
   try {
-    web = await searchPlaceByName(subject);
+    web = await pin("place", () => searchPlaceByName(subject));
   } catch {
     // offline / rate-limited: the Google link below still helps
   }
@@ -520,7 +523,7 @@ async function opinionReply(subject) {
   const list = web.items
     .map(
       (it) => `<li class="chat-web-item"><strong>${esc(it.name)}</strong><small>${esc([it.street, it.city].filter(Boolean).join(", "))}</small>
-        <span class="chat-web-links"><a href="${esc(it.maps)}" target="_blank" rel="noopener noreferrer">מפה</a>${it.website ? `<a href="${esc(it.website)}" target="_blank" rel="noopener noreferrer">אתר</a>` : ""}</span></li>`
+        <span class="chat-web-links"><a href="${link(it.maps)}" target="_blank" rel="noopener noreferrer">מפה</a>${it.website ? `<a href="${link(it.website)}" target="_blank" rel="noopener noreferrer">אתר</a>` : ""}</span></li>`
     )
     .join("");
   if (!web.items.length && !FOOD_RE.test(subject)) {
@@ -559,13 +562,45 @@ async function searchPlaceByName(name) {
   };
 }
 
-/* ---------- copying an answer: its beginning, and a link that shows all of it on the site ---------- */
+/* ---------- copying an answer: its beginning, and a link to this very conversation ---------- */
+
+/**
+ * The conversation so far: { q, pins, done }. `pins` holds what was looked up for an answer (video ids, web results),
+ * so a saved conversation shows the same answers later, without searching again.
+ */
+const turns = [];
+const MAX_TURNS = 20;
+const VIDEO_BY_ID = new Map(VIDEOS.map((v) => [v.id, v]));
+const byIds = (ids) => ids.map((id) => VIDEO_BY_ID.get(id)).filter(Boolean);
 
 const COPY_ITEMS = 3;
 const line = (el) => (el?.innerText || "").replace(/\s+/g, " ").trim();
 
-/** `#ask=` rather than `?ask=`: what people ask is not sent to the site's host. */
-const askLink = (question) => `${location.origin}${location.pathname}#ask=${encodeURIComponent(question)}`;
+/** Saves the conversation up to this answer on the server (reviews/worker.js); its address opens it again. */
+async function chatLink(turn) {
+  const upTo = turns.slice(0, turns.indexOf(turn) + 1).filter((t) => t.done).slice(-MAX_TURNS);
+  const res = await fetch(`${API}/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ turns: upTo.map(({ q, pins }) => ({ q, pins })) }),
+    signal: AbortSignal.timeout(4000) // the browser only lets us copy for a few seconds after the click
+  });
+  if (!res.ok) throw new Error(`chat: ${res.status}`);
+  return `${location.origin}${location.pathname}#chat=${(await res.json()).id}`;
+}
+
+/** Safari only allows copying something that is still on its way when it is handed over as a promise. */
+async function copyLater(promise) {
+  if (window.ClipboardItem && navigator.clipboard?.write) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": promise.then((t) => new Blob([t], { type: "text/plain" })) })]);
+      return;
+    } catch {
+      /* older browsers: the plain way below */
+    }
+  }
+  await navigator.clipboard.writeText(await promise);
+}
 
 function copyTextOf(msg, question) {
   const items = [...msg.querySelectorAll(".chat-web-item, .chat-card")].map((el) => {
@@ -582,38 +617,48 @@ function copyTextOf(msg, question) {
     parts.push(text.length > 160 ? `${text.slice(0, 160).replace(/\s+\S*$/, "")}…` : text);
   }
   if (msg.querySelector(".chat-warning")) parts.push("⚠️ לא אומת על ידי חבר המושבעים של הבורגריסטים");
-  const more = items.length - COPY_ITEMS;
-  parts.push(`${more > 0 && msg.querySelector(".chat-card") ? "כל הסרטונים" : more === 1 ? "עוד מקום אחד" : more > 1 ? `עוד ${more} מקומות` : "התשובה המלאה"} באתר:\n${askLink(question)}`);
+  parts.push("השיחה המלאה באתר:");
   return parts.join("\n\n");
 }
 
-function addCopy(msg, question) {
-  const text = copyTextOf(msg, question);
+function addCopy(msg, turn) {
+  const text = copyTextOf(msg, turn.q);
+  const name = "העתקת השיחה";
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "chat-copy";
-  btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M5 15H4.5C3.12 15 2 13.88 2 12.5V4.5C2 3.12 3.12 2 4.5 2H12.5C13.88 2 15 3.12 15 4.5V5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span role="status">העתקה עם קישור</span>`;
+  btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M5 15H4.5C3.12 15 2 13.88 2 12.5V4.5C2 3.12 3.12 2 4.5 2H12.5C13.88 2 15 3.12 15 4.5V5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span role="status">${name}</span>`;
   const label = btn.querySelector("span");
   btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    label.textContent = "מכין קישור…";
+    const saved = chatLink(turn);
     try {
-      await navigator.clipboard.writeText(text);
-      label.textContent = "הועתק ✓";
+      await copyLater(saved.then((url) => `${text}\n${url}`));
+      label.textContent = "הועתק ✓ כל מי שיקבל את הקישור יראה את השיחה";
     } catch {
-      label.textContent = "ההעתקה נחסמה בדפדפן";
+      label.textContent = await saved.then(
+        () => "ההעתקה נחסמה בדפדפן",
+        () => "לא הצלחנו ליצור קישור. נסו שוב בעוד רגע"
+      );
     }
-    setTimeout(() => (label.textContent = "העתקה עם קישור"), 2200);
+    btn.disabled = false;
+    setTimeout(() => (label.textContent = name), 4000);
   });
   msg.appendChild(btn);
 }
 
 let lastPlace = null;
 
-/** `shared`: opened from a copied link, so the view starts at the question and not at the answer's end. */
-async function ask(text, shared = false) {
+/** `saved`: the pins of a turn from a copied conversation; the view then starts at the question, not at the answer's end. */
+async function ask(text, saved = null) {
+  const shared = Boolean(saved);
+  const turn = { q: text, pins: {}, done: false };
+  turns.push(turn);
+  const pin = async (key, find) => (turn.pins[key] = saved?.[key] ?? (await find()) ?? null);
   els.input.value = "";
   const mine = addMessage("user", `<p dir="auto">${esc(text)}</p>`);
   const q = understand(text);
-  const ownPlace = q.place;
   let failed = false;
   // Follow-ups like "ומה עם כשר?" keep the place from the previous question.
   if (!q.place && lastPlace && (q.styles.length || /^\s*(ו|ומה|ואם|ויש|and)/.test(text))) q.place = lastPlace;
@@ -624,7 +669,7 @@ async function ask(text, shared = false) {
     const subject = detectOpinion(text);
     if (subject) {
       await indexReady;
-      wait.innerHTML = await opinionReply(subject);
+      wait.innerHTML = await opinionReply(subject, pin);
       return;
     }
 
@@ -639,26 +684,29 @@ async function ask(text, shared = false) {
       return;
     }
     if ((q.wants.popular || q.wants.newest) && !q.place && !q.keywords.length && !q.styles.length) {
-      const list = [...VIDEOS]
+      const list = byIds(await pin("top", () => [...VIDEOS]
         .filter((v) => !v.categories.includes("לא רק המבורגרים") && v.named)
         .sort((a, b) =>
           q.wants.popular
             ? (b.reel?.views || 0) - (a.reel?.views || 0)
             : (b.reel?.uploadDate || "").localeCompare(a.reel?.uploadDate || "")
         )
-        .slice(0, MAX_LOCAL);
+        .slice(0, MAX_LOCAL)
+        .map((v) => v.id)));
       wait.innerHTML = `<p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p><p>${q.wants.popular ? "הסרטונים הכי נצפים בערוץ" : "הסרטונים החדשים בערוץ"}:</p><div class="chat-cards">${list.map(videoCard).join("")}</div>`;
       return;
     }
 
     await indexReady;
     const onTopic = Boolean(q.place || q.styles.length || FOOD_RE.test(text));
-    let hits = searchCatalog(q);
+    const found = await pin("hits", () => {
+      const hits = searchCatalog(q).filter(({ entry }) => onTopic || (q.keywords.length && q.keywords.every((w) => hasWord(entry.name, w))));
+      return { ids: hits.slice(0, MAX_LOCAL).map(({ entry }) => entry.v.id), total: hits.length };
+    });
     // Off-topic words can still appear somewhere in 900 transcripts; without a food/place cue,
     // only trust matches on a place's own name ("ויטרינה", "דיקסי").
-    if (!onTopic) hits = hits.filter(({ entry }) => q.keywords.length && q.keywords.every((w) => hasWord(entry.name, w)));
-    if (hits.length) {
-      wait.innerHTML = verifiedReply(q, hits);
+    if (found.total) {
+      wait.innerHTML = verifiedReply(q, byIds(found.ids), Number(found.total));
       return;
     }
 
@@ -668,12 +716,12 @@ async function ask(text, shared = false) {
     }
 
     if (explain && !q.place) {
-      const wiki = await searchWikipedia(text);
+      const wiki = await pin("wiki", () => searchWikipedia(text));
       if (wiki) {
         wait.innerHTML = `
           <p><strong>${esc(wiki.title)}</strong></p><p>${esc(wiki.extract)}</p>
           <div class="chat-warning" role="note"><strong>⚠️ מידע זה לא אומת על ידי חבר המושבעים של הבורגריסטים</strong><span>מקור: ויקיפדיה.</span></div>
-          ${wiki.url ? `<a class="chat-link" href="${esc(wiki.url)}" target="_blank" rel="noopener noreferrer">לערך המלא ←</a>` : ""}`;
+          ${wiki.url ? `<a class="chat-link" href="${link(wiki.url)}" target="_blank" rel="noopener noreferrer">לערך המלא ←</a>` : ""}`;
         return;
       }
     }
@@ -688,14 +736,14 @@ async function ask(text, shared = false) {
       wait.innerHTML = `<p>אין אצל BURGERS.IL סרטון ${esc(q.styles.join(" + "))} ב${esc(q.place.city)}, בודק ברשת…</p>`;
       wait.appendChild(typing());
     }
-    const web = await searchWeb(placeName);
+    const web = await pin("web", () => searchWeb(placeName));
     wait.innerHTML = webReply(q, placeName, web);
   } catch {
     failed = true;
     wait.innerHTML = `<p>החיפוש ברשת לא הצליח כרגע (אולי אין חיבור). נסו שוב בעוד רגע, או <a href="https://www.google.com/search?q=${encodeURIComponent(`best burger ${text}`)}" target="_blank" rel="noopener noreferrer">חפשו בגוגל</a>.</p>`;
   } finally {
-    // A follow-up ("ומה עם כשר?") gets its place spelled out, or the link would ask something else.
-    if (!failed) addCopy(wait, !ownPlace && q.place ? `${text} ב${q.place.city}` : text);
+    turn.done = !failed;
+    if (turn.done) addCopy(wait, turn);
     if (shared) els.log.scrollTop += mine.getBoundingClientRect().top - els.log.getBoundingClientRect().top - 12;
     else els.log.scrollTop = els.log.scrollHeight;
   }
@@ -703,18 +751,33 @@ async function ask(text, shared = false) {
 
 buildUi();
 
-function fromLink() {
-  if (!location.hash.startsWith("#ask=")) return;
-  let question = "";
-  try {
-    question = decodeURIComponent(location.hash.slice(5)).trim().slice(0, 200);
-  } catch {
-    /* a cut link */
-  }
+/** #chat=<id>: a copied conversation. #ask=<question>: links copied before conversations were saved. */
+async function fromLink() {
+  const [, kind, value] = /^#(chat|ask)=(.+)$/.exec(location.hash) || [];
+  if (!kind) return;
   history.replaceState(null, "", `${location.pathname}${location.search}`);
-  if (!question) return;
   toggle(true);
-  ask(question, true);
+  if (kind === "ask") {
+    try {
+      ask(decodeURIComponent(value).trim().slice(0, 200), {});
+    } catch {
+      /* a cut link */
+    }
+    return;
+  }
+  const wait = typing();
+  try {
+    const res = await fetch(`${API}/chat?id=${encodeURIComponent(value)}`, { signal: AbortSignal.timeout(12000) });
+    if (res.status === 404) {
+      wait.innerHTML = "<p>השיחה הזאת כבר לא שמורה. אפשר לשאול אותי מחדש 🍔</p>";
+      return;
+    }
+    const data = await res.json();
+    wait.innerHTML = "<p>💬 זאת שיחה ששיתפו איתכם. אפשר להמשיך אותה מכאן.</p>";
+    for (const t of data.turns) await ask(String(t.q), t.pins || {});
+  } catch {
+    wait.innerHTML = "<p>לא הצלחנו לטעון את השיחה. בדקו את החיבור ופתחו את הקישור שוב.</p>";
+  }
 }
 fromLink();
 addEventListener("hashchange", fromLink);

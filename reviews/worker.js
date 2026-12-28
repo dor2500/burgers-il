@@ -6,6 +6,8 @@
  *   POST /review             {place, device, stars, name, text, tags}   one per place and device; sending again replaces it
  *   POST /remove             {place, device}                            the writer's own
  *   POST /report             {id, device}
+ *   POST /chat               {turns: [{q, pins}]}   saves a conversation with the burger bot, answers { id }
+ *   GET  /chat?id=           that conversation
  *   GET  /admin              page for the site's owner; its calls need ADMIN_KEY
  *
  * A review is public at once. rules.js refuses links, contact details and abuse, and a review reported from
@@ -19,6 +21,11 @@ const REPORTS = 3;
 const PER_NET = 5; // new ratings of one place from one network in a day (a phone company puts many people behind one address)
 const MAX_ROWS = 100000;
 const LIST = 50;
+const CHAT_TURNS = 20;
+const CHAT_BYTES = 40000;
+const CHATS_PER_NET = 60; // a day
+const MAX_CHATS = 10000; // 40 KB each at most: inside the free plan's 500 MB
+const CHAT_DAYS = 365;
 
 export default {
   async fetch(request, env, ctx) {
@@ -61,11 +68,16 @@ export default {
       return reply(200, results.map((r) => ({ ...r, tags: r.tags ? r.tags.split(",") : [] })));
     }
 
+    if (path === "/chat" && request.method === "GET") {
+      const row = await env.DB.prepare("SELECT data FROM chats WHERE id = ?").bind(url.searchParams.get("id") || "").first();
+      return row ? reply(200, { turns: JSON.parse(row.data) }) : reply(404, { error: "gone" });
+    }
+
     if (request.method !== "POST") return reply(404, { error: "not found" });
     const address = request.headers.get("CF-Connecting-IP") || "local";
     const { success } = await env.LIMIT.limit({ key: address });
     if (!success) return reply(429, { error: "slow" });
-    const body = await readJson(request);
+    const body = await readJson(request, path === "/chat" ? CHAT_BYTES : 4000);
     if (!body) return reply(400, { error: "body" });
 
     if (path.startsWith("/admin/")) {
@@ -74,6 +86,7 @@ export default {
     }
 
     if (request.headers.get("Origin") !== env.ORIGIN) return reply(403, { error: "origin" });
+    if (path === "/chat") return saveChat(body, env, address, reply);
     if (typeof body.device !== "string" || !/^[\w-]{20,64}$/.test(body.device)) return reply(400, { error: "device" });
     const device = await hash(env, `device ${body.device}`);
     const net = await hash(env, `net ${new Date().toISOString().slice(0, 10)} ${address}`);
@@ -136,15 +149,35 @@ async function total(env, place) {
   return [n, round(avg)];
 }
 
-async function readJson(request) {
+async function readJson(request, max) {
   const text = await request.text();
-  if (text.length > 4000) return null;
+  if (text.length > max) return null;
   try {
     const body = JSON.parse(text);
     return body && typeof body === "object" ? body : null;
   } catch {
     return null;
   }
+}
+
+/** The same conversation always gets the same id, so copying it twice stores it once. */
+async function saveChat(body, env, address, reply) {
+  const { turns } = body;
+  const fine = (t) => t && typeof t.q === "string" && t.q.trim() && t.q.length <= 200 && t.pins && typeof t.pins === "object" && !Array.isArray(t.pins);
+  if (!Array.isArray(turns) || !turns.length || turns.length > CHAT_TURNS || !turns.every(fine)) return reply(400, { error: "turns" });
+  const data = JSON.stringify(turns.map(({ q, pins }) => ({ q, pins })));
+  const id = (await hash(env, `chat ${data}`)).slice(0, 12);
+  if (await env.DB.prepare("SELECT 1 FROM chats WHERE id = ?").bind(id).first()) return reply(200, { id });
+  const now = Date.now();
+  const net = await hash(env, `net ${new Date(now).toISOString().slice(0, 10)} ${address}`);
+  const { total, near } = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM chats) AS total, (SELECT COUNT(*) FROM chats WHERE net = ?) AS near").bind(net).first();
+  if (near >= CHATS_PER_NET) return reply(429, { error: "network" });
+  if (total >= MAX_CHATS) return reply(503, { error: "full" });
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM chats WHERE created < ?").bind(new Date(now - CHAT_DAYS * 864e5).toISOString()),
+    env.DB.prepare("INSERT OR IGNORE INTO chats (id, data, net, created) VALUES (?, ?, ?, ?)").bind(id, data, net, new Date(now).toISOString())
+  ]);
+  return reply(200, { id });
 }
 
 async function hash(env, value) {

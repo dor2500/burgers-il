@@ -10,7 +10,7 @@
 
 ### בקצרה
 
-dor2500 לא מוכר מידע. לפרויקט שני שרתים קטנים: אחד שולח התראות על סרטונים חדשים, ואחד שומר דירוגים וביקורות. הם שומרים מידע רק על מי שהפעיל התראות, דירג או דיווח על ביקורת. לא נמצאו בקוד הפרויקט פרסומות או כלי מעקב של dor2500.
+dor2500 לא מוכר מידע. לפרויקט שני שרתים קטנים: אחד שולח התראות על סרטונים חדשים, ואחד שומר דירוגים, ביקורות ושיחות שהועתקו. הם שומרים מידע רק על מי שהפעיל התראות, דירג, דיווח על ביקורת או העתיק שיחה עם בורגר-בוט. לא נמצאו בקוד הפרויקט פרסומות או כלי מעקב של dor2500.
 
 ### מה נשמר
 
@@ -26,6 +26,7 @@ dor2500 לא מוכר מידע. לפרויקט שני שרתים קטנים: א�
 - **Instagram**: קישורים לסרטוני המקור.
 - **WhatsApp**: קישור להצטרפות לקבוצה של העמוד. חברי הקבוצה רואים את מספר הטלפון שלכם.
 - **Cloudflare, ביקורות**: האתר טוען משם את הדירוגים, ולכן Cloudflare רואה את כתובת ה-IP שלך. אם דירגתם, נשמרים הדירוג, הטקסט, התגיות, השם שבחרתם והתאריך, וכולם רואים אותם באתר. כדי למנוע זיופים נשמרים גם קוד מוצפן של הדפדפן וקוד מוצפן של כתובת ה-IP שמשתנה בכל יום; הכתובת עצמה לא נשמרת. ״מחיקת הדירוג שלי״ מוחקת הכול, מאותו דפדפן.
+- **Cloudflare, שיחות עם בורגר-בוט**: רק אם לחצתם על ״העתקת השיחה״. השאלות והתוצאות שהופיעו עד אותה תשובה נשמרות לשנה, וכל מי שיש לו את הקישור יכול לראות אותן. גם כאן נשמר קוד מוצפן של כתובת ה-IP, שמשתנה בכל יום. אל תכתבו לבוט מידע אישי. למחיקה מוקדמת פתחו פנייה עם הקישור.
 - **Cloudflare, התראות**: רק אם הפעלתם התראות באתר. נשמרים שם כתובת אקראית שהדפדפן יצר ותאריך ההפעלה, בלי שם או מייל; Cloudflare רואה את כתובת ה-IP שלך. ההתראה עצמה מגיעה דרך שירות ההתראות של הדפדפן (Google, Mozilla, Microsoft או Apple). כיבוי ההתראות באתר מוחק את הכתובת.
 - **GitHub**: הורדות, התקנה, בדיקת עדכונים ואירוח האתר; GitHub רואה את כתובת ה-IP שלך.
 
@@ -50,7 +51,7 @@ dor2500 לא מוכר מידע. לפרויקט שני שרתים קטנים: א�
 
 ### In short
 
-dor2500 does not sell data. The project has two small servers: one sends new-video notifications and one keeps ratings and reviews. They store data only about people who turned notifications on, rated a place or reported a review. No ads or tracking tools by dor2500 were found in the project's code.
+dor2500 does not sell data. The project has two small servers: one sends new-video notifications and one keeps ratings, reviews and copied conversations. They store data only about people who turned notifications on, rated a place, reported a review or copied a conversation with the burger bot. No ads or tracking tools by dor2500 were found in the project's code.
 
 ### What is stored
 
@@ -66,6 +67,7 @@ The project may contact these services, depending on the features you use. Their
 - **Instagram**: links to the source videos.
 - **WhatsApp**: a link to join the page's group. Group members can see your phone number.
 - **Cloudflare, reviews**: the site loads the ratings from there, so Cloudflare sees your IP address. If you rate a place, your rating, text, tags, chosen name and the date are stored and shown publicly on the site. To prevent fakes, a scrambled code of your browser and one of your IP address that changes daily are stored too; the address itself is not. "מחיקת הדירוג שלי" deletes all of it, from the same browser.
+- **Cloudflare, burger bot conversations**: only if you tap "העתקת השיחה". The questions and results up to that answer are kept for a year, and anyone with the link can see them. A scrambled code of your IP address that changes daily is stored here too. Do not write personal details to the bot. For earlier deletion, open an issue with the link.
 - **Cloudflare, notifications**: only if you turn on notifications on the site. It stores a random address created by your browser and the date, with no name or email; Cloudflare sees your IP address. The notification itself is delivered by your browser's push service (Google, Mozilla, Microsoft or Apple). Turning notifications off on the site deletes the address.
 - **GitHub**: downloads, installation, update checks and website hosting; GitHub sees your IP address.
 
