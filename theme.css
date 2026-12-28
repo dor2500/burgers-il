@@ -2448,3 +2448,24 @@ kbd {
   transform: translateY(-2px);
   filter: brightness(1.08);
 }
+
+/* Copy button under each of the bot's answers */
+.chat-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chat-copy:hover {
+  border-color: var(--bun-gold);
+}

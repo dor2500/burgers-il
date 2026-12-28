@@ -559,12 +559,62 @@ async function searchPlaceByName(name) {
   };
 }
 
+/* ---------- copying an answer: its beginning, and a link that shows all of it on the site ---------- */
+
+const COPY_ITEMS = 3;
+const line = (el) => (el?.innerText || "").replace(/\s+/g, " ").trim();
+
+/** `#ask=` rather than `?ask=`: what people ask is not sent to the site's host. */
+const askLink = (question) => `${location.origin}${location.pathname}#ask=${encodeURIComponent(question)}`;
+
+function copyTextOf(msg, question) {
+  const items = [...msg.querySelectorAll(".chat-web-item, .chat-card")].map((el) => {
+    const where = line(el.querySelector("small")).split(" · ")[0].replace("📍", "").trim();
+    return [line(el.querySelector("strong")), where].filter(Boolean).join(" · ");
+  });
+  const parts = [`🍔 שאלתי את בורגר-בוט של BURGERS.IL: ״${question}״`];
+  if (items.length) {
+    parts.push(items.slice(0, COPY_ITEMS).map((t, i) => (items.length > 1 ? `${i + 1}. ${t}` : t)).join("\n"));
+    const verdict = line(msg.querySelector(".chat-verdict"));
+    if (verdict) parts.push(verdict);
+  } else {
+    const text = [...msg.querySelectorAll("p, li")].filter((el) => !el.closest(".chat-warning")).map(line).filter(Boolean).join(" ");
+    parts.push(text.length > 160 ? `${text.slice(0, 160).replace(/\s+\S*$/, "")}…` : text);
+  }
+  if (msg.querySelector(".chat-warning")) parts.push("⚠️ לא אומת על ידי חבר המושבעים של הבורגריסטים");
+  const more = items.length - COPY_ITEMS;
+  parts.push(`${more > 0 && msg.querySelector(".chat-card") ? "כל הסרטונים" : more === 1 ? "עוד מקום אחד" : more > 1 ? `עוד ${more} מקומות` : "התשובה המלאה"} באתר:\n${askLink(question)}`);
+  return parts.join("\n\n");
+}
+
+function addCopy(msg, question) {
+  const text = copyTextOf(msg, question);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "chat-copy";
+  btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M5 15H4.5C3.12 15 2 13.88 2 12.5V4.5C2 3.12 3.12 2 4.5 2H12.5C13.88 2 15 3.12 15 4.5V5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span role="status">העתקה עם קישור</span>`;
+  const label = btn.querySelector("span");
+  btn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      label.textContent = "הועתק ✓";
+    } catch {
+      label.textContent = "ההעתקה נחסמה בדפדפן";
+    }
+    setTimeout(() => (label.textContent = "העתקה עם קישור"), 2200);
+  });
+  msg.appendChild(btn);
+}
+
 let lastPlace = null;
 
-async function ask(text) {
+/** `shared`: opened from a copied link, so the view starts at the question and not at the answer's end. */
+async function ask(text, shared = false) {
   els.input.value = "";
-  addMessage("user", `<p dir="auto">${esc(text)}</p>`);
+  const mine = addMessage("user", `<p dir="auto">${esc(text)}</p>`);
   const q = understand(text);
+  const ownPlace = q.place;
+  let failed = false;
   // Follow-ups like "ומה עם כשר?" keep the place from the previous question.
   if (!q.place && lastPlace && (q.styles.length || /^\s*(ו|ומה|ואם|ויש|and)/.test(text))) q.place = lastPlace;
   if (q.place) lastPlace = q.place;
@@ -641,13 +691,33 @@ async function ask(text) {
     const web = await searchWeb(placeName);
     wait.innerHTML = webReply(q, placeName, web);
   } catch {
+    failed = true;
     wait.innerHTML = `<p>החיפוש ברשת לא הצליח כרגע (אולי אין חיבור). נסו שוב בעוד רגע, או <a href="https://www.google.com/search?q=${encodeURIComponent(`best burger ${text}`)}" target="_blank" rel="noopener noreferrer">חפשו בגוגל</a>.</p>`;
   } finally {
-    els.log.scrollTop = els.log.scrollHeight;
+    // A follow-up ("ומה עם כשר?") gets its place spelled out, or the link would ask something else.
+    if (!failed) addCopy(wait, !ownPlace && q.place ? `${text} ב${q.place.city}` : text);
+    if (shared) els.log.scrollTop += mine.getBoundingClientRect().top - els.log.getBoundingClientRect().top - 12;
+    else els.log.scrollTop = els.log.scrollHeight;
   }
 }
 
 buildUi();
+
+function fromLink() {
+  if (!location.hash.startsWith("#ask=")) return;
+  let question = "";
+  try {
+    question = decodeURIComponent(location.hash.slice(5)).trim().slice(0, 200);
+  } catch {
+    /* a cut link */
+  }
+  history.replaceState(null, "", `${location.pathname}${location.search}`);
+  if (!question) return;
+  toggle(true);
+  ask(question, true);
+}
+fromLink();
+addEventListener("hashchange", fromLink);
 
 // Exposed for console checks / tests.
 window.__burgerBot = { understand, searchCatalog: (t) => indexReady.then(() => searchCatalog(understand(t))), searchWeb };
