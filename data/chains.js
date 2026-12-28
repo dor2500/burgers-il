@@ -11,7 +11,7 @@ export const START = "2026-12-28T12:00:00+02:00";
 // In the order the trailer shows them. `match` finds the chain in the titles of the site's videos.
 export const CHAINS = [
   { id: "saloon", name: "בורגר סאלון", match: /בורגר סאלון/, score: null, episode: null },
-  { id: "bbb", name: "BBB", match: /BBB/i, score: null, episode: null },
+  { id: "bbb", name: "BBB", match: /BBB|ביביבי|בי ?בי ?בי/i, score: 8.6, episode: "DhfPOnxRrWI" },
   { id: "moses", name: "מוזס", match: /מוזס/, score: null, episode: null },
   { id: "station", name: "בורגר סטיישן", match: /בורגר סטיישן/, score: null, episode: null },
   { id: "black", name: "בלאק", match: /בלאק(?! פריידיי)/, score: null, episode: null },
