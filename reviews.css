@@ -319,3 +319,20 @@
   padding-inline: 8px;
   text-align: center;
 }
+
+.ch-card .rv-chip:not(:has(.rv-done)) {
+  flex-wrap: nowrap;
+  gap: 5px;
+  font-size: 0.82rem;
+}
+
+/* With the reviews, a place's window is taller than the screen: it scrolls, and still centres when short. */
+.modal-backdrop {
+  align-items: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.modal-card {
+  margin-block: auto;
+}

@@ -72,7 +72,7 @@ const people = (n) => (n === 1 ? "דירוג אחד" : `${n} דירוגים`);
 /** What the button that opens the reviews says. */
 function chipHtml(key) {
   const [n, avg] = totals[key] || [0, 0];
-  const text = n >= ENOUGH ? `<b>${avg}</b> · ${people(n)}` : n ? `${people(n)}, דרגו גם` : "אכלתם פה? דרגו";
+  const text = n >= ENOUGH ? `<bdi dir="ltr"><b>${avg}</b>/5</bdi> · ${people(n)}` : n ? `${people(n)}, דרגו גם` : "אכלתם פה? דרגו";
   return `<span aria-hidden="true">🍔</span> <span>${text}</span>${mine[key] ? ' <span class="rv-done">דירגתם ✓</span>' : ""}`;
 }
 
@@ -161,7 +161,7 @@ export function reviewsPanel(key, name) {
       $(".rv-list").innerHTML = rows
         .map(
           (r) => `<li>
-            <div class="rv-by"><strong><bdi>${esc(r.name || "בורגריסט אנונימי")}</bdi></strong><span class="rv-given" aria-label="${r.stars} מתוך 5">🍔 ${r.stars}</span><time>${day.format(new Date(r.created))}</time></div>
+            <div class="rv-by"><strong><bdi>${esc(r.name || "בורגריסט אנונימי")}</bdi></strong><span class="rv-given" aria-label="${r.stars} מתוך 5">🍔 <bdi dir="ltr">${r.stars}/5</bdi></span><time>${day.format(new Date(r.created))}</time></div>
             ${r.text ? `<p dir="auto">${esc(r.text)}</p>` : ""}
             ${r.tags.length ? `<div class="rv-given-tags">${r.tags.map((t) => `<span>${TAGS[t] || ""}</span>`).join("")}</div>` : ""}
             ${r.text ? `<button type="button" class="rv-report" data-report="${r.id}">דיווח</button>` : ""}
@@ -312,7 +312,7 @@ function paintTop() {
       const v = byPlace.get(key);
       return `<li class="pop-tile" style="--i:${i}"><button type="button" class="pop-btn" data-open="${esc(v.id)}">
         <span class="pop-rank" aria-hidden="true">${i + 1}</span>
-        <span class="pop-media"><img src="${esc(v.reel.poster)}" alt="" loading="lazy" decoding="async" /><span class="pop-metric">🍔 ${avg} · ${people(n)}</span></span>
+        <span class="pop-media"><img src="${esc(v.reel.poster)}" alt="" loading="lazy" decoding="async" /><span class="pop-metric">🍔 <bdi dir="ltr">${avg}/5</bdi> · ${people(n)}</span></span>
         <span class="pop-name">${esc(v.name.split(" — ")[0])}</span><span class="pop-city">📍 ${esc(v.city)}</span>
       </button></li>`;
     })
