@@ -6,7 +6,7 @@
   "vars": { "ORIGIN": "https://dor2500.github.io" },
   // Secrets: SALT (hashes visitors' addresses) and ADMIN_KEY (the /admin page).
   "d1_databases": [
-    { "binding": "DB", "database_name": "burgers-il-reviews", "database_id": "local", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "burgers-il-reviews", "database_id": "14ac71a6-a52a-4c9c-99f8-951431548a33", "migrations_dir": "migrations" }
   ],
   "ratelimits": [
     { "name": "LIMIT", "namespace_id": "2502", "simple": { "limit": 20, "period": 60 } }
