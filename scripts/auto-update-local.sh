@@ -65,8 +65,9 @@ DEEP="$WORK/last-deep-scan"
 if [ "${1:-}" = "--weekly" ] && [ "$(date +%-H)" -ge 18 ] && [ -z "$(find "$DEEP" -mtime -6 2>/dev/null)" ]; then
   log "weekly pass: refreshing the numbers of all the videos"
   if timeout 3600 "$PY" scripts/refresh-stats.py "$IG" --batch=1000; then touch "$DEEP"; else log "weekly pass stopped early, trying again tomorrow"; fi
+  timeout 180 node scripts/find-bookable.mjs || log "the list of places that take bookings was not refreshed"
   apply_stats
   node scripts/check.mjs > "$RUN/check.log" || { cat "$RUN/check.log"; exit 1; }
-  git add data/videos.js index.html
+  git add data/videos.js data/bookable.js index.html
   git diff --cached --quiet || { git commit -q -m "Weekly refresh of views, likes and comments"; git push -q; }
 fi

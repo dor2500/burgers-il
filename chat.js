@@ -10,6 +10,7 @@ import { VIDEOS } from "./data/videos.js";
 import { EXPLAIN_RE, computeStats, matchKnowledge } from "./chat-knowledge.js";
 import { detectOpinion, findPlaceVideos, summarizeVideo } from "./chat-opinion.js";
 import { API } from "./reviews.js";
+import { STYLES as BURGER_STYLES, booking, findTables, inIsrael, isPast, isWhole, readRequest, requestForm, summary, wantsTable } from "./table.js";
 import { hasPlace, hasWord, normalize, stripPrefix } from "./search-core.js";
 
 const STATS = computeStats(VIDEOS);
@@ -290,7 +291,7 @@ const esc = (s) =>
 const link = (url) => (/^https?:\/\//i.test(url) ? esc(url) : "");
 const compact = new Intl.NumberFormat("he-IL", { notation: "compact", maximumFractionDigits: 1 });
 
-const SUGGESTIONS = ["מה אפשר לעשות באתר?", "מה אתה חושב על דיקסי?", "המבורגר מומלץ ביפן", "סמאש בחיפה", "מי מאחורי העמוד?", "מה זו סדרת 30 הימים?", "המבורגר כשר בתל אביב", "מה ההבדל בין סמאש לרגיל?", "מה הכי נצפה?", "איזו מידת עשייה?"];
+const SUGGESTIONS = ["🍽️ להזמין שולחן", "מה אפשר לעשות באתר?", "מה אתה חושב על דיקסי?", "המבורגר מומלץ ביפן", "סמאש בחיפה", "מי מאחורי העמוד?", "מה זו סדרת 30 הימים?", "המבורגר כשר בתל אביב", "מה ההבדל בין סמאש לרגיל?", "מה הכי נצפה?", "איזו מידת עשייה?"];
 
 const els = {};
 
@@ -382,7 +383,7 @@ function buildUi() {
   addMessage(
     "bot",
     `<p>היי! אני <strong>בורגר-בוט</strong> 🍔</p>
-     <p>אפשר לשאול אותי על העמוד, על המבורגרים, או לבקש המלצה בכל מקום בעולם. קודם אבדוק בכל ${VIDEOS.length} הסרטונים של BURGERS.IL (כולל מה שנאמר בהם), ואם הערוץ עוד לא היה שם, אחפש ברשת ואסמן בבירור שזה מידע לא מאומת.</p>`
+     <p>אפשר לשאול אותי על העמוד, על המבורגרים, לבקש שאמצא ואזמין לכם שולחן, או לבקש המלצה בכל מקום בעולם. קודם אבדוק בכל ${VIDEOS.length} הסרטונים של BURGERS.IL (כולל מה שנאמר בהם), ואם הערוץ עוד לא היה שם, אחפש ברשת ואסמן בבירור שזה מידע לא מאומת.</p>`
   );
 }
 
@@ -562,6 +563,84 @@ async function searchPlaceByName(name) {
   };
 }
 
+/* ---------- finding and booking a table (table.js) ---------- */
+
+function askDetails(msg, request, intro) {
+  msg.innerHTML = `<p>${intro}</p>`;
+  msg.appendChild(requestForm(request, (text) => ask(text)));
+}
+
+/** One proposal at a time: "shall I book there?", yes, or the next place. */
+function proposeTables(msg, found, request) {
+  const { list } = found;
+  const style = request.style === "any" ? "" : ` (${BURGER_STYLES[request.style]})`;
+  let at = 0;
+  const box = document.createElement("div");
+  msg.innerHTML = `<p>🍽️ ${esc(summary(request))}${style}</p>`;
+  msg.appendChild(box);
+  function paint(focus) {
+    const item = list[at];
+    const videos = byIds(item.ids);
+    const act = booking(item, request);
+    const where = [item.address || item.city, item.far ? `${item.far} ק״מ ממך` : item.local ? "" : `לא ב${request.where}, אבל קרוב`].filter(Boolean).join(" · ");
+    const verdict = videos[0] && summarizeVideo(videos[0], rawIndex[videos[0].id]).verdict;
+    const unsure = request.style === "smash" && !videos.length ? " אני גם לא יודע אם יש שם סמאש." : "";
+    box.innerHTML = `
+      ${videos.length ? `<p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p>` : `<div class="chat-warning" role="note"><strong>⚠️ מידע זה לא אומת על ידי חבר המושבעים של הבורגריסטים</strong><span>BURGERS.IL עוד לא ביקרו כאן. המקום נמצא ב-Tabit.${unsure}</span></div>`}
+      <p class="tb-ask" tabindex="-1">${act.none ? `מה דעתכם על <strong><bdi>${esc(item.name)}</bdi></strong>?` : `להזמין לכם שולחן ב<strong>״<bdi>${esc(item.name)}</bdi>״</strong>?`}</p>
+      <p class="tb-where">📍 ${esc(where)}</p>
+      ${verdict ? `<p>${verdict.icon} הרושם בסרטון: <strong>${verdict.label}</strong></p>` : ""}
+      ${videos.length ? `<div class="chat-cards">${videoCard(videos[0])}</div>` : ""}
+      <div class="tb-acts">
+        <a class="tb-yes" href="${esc(act.href)}"${act.call ? "" : ` target="_blank" rel="noopener noreferrer"`}>${esc(act.label)}</a>
+        ${list.length > 1 ? `<button type="button" class="tb-next">${at + 1 < list.length ? "מקום אחר" : "חזרה לראשון"}</button>` : ""}
+        <button type="button" class="tb-edit">שינוי פרטים</button>
+      </div>
+      <p class="chat-hint">${act.note}${list.length > 1 ? ` (הצעה ${at + 1} מתוך ${list.length})` : ""}</p>`;
+    box.querySelector(".tb-next")?.addEventListener("click", () => {
+      at = (at + 1) % list.length;
+      paint(true);
+    });
+    box.querySelector(".tb-edit").addEventListener("click", () => {
+      askDetails(addMessage("bot", ""), request, "מה לשנות?");
+      els.log.scrollTop = els.log.scrollHeight;
+    });
+    if (focus) box.querySelector(".tb-ask").focus({ preventScroll: true });
+  }
+  paint(false);
+}
+
+/** → true when the answer can be copied (a form or an error cannot). */
+async function tableReply(msg, text, city, pin) {
+  const request = await pin("request", () => readRequest(text, city));
+  if (request.where && !inIsrael(request)) {
+    askDetails(msg, { ...request, where: "" }, `אני יודע להזמין שולחן רק בישראל, ולא ב${esc(request.where)}. איפה בארץ?`);
+    return false;
+  }
+  if (!isWhole(request)) {
+    askDetails(msg, request, "בשמחה! כמה פרטים ואני מחפש לכם שולחן:");
+    return false;
+  }
+  if (!Object.hasOwn(BURGER_STYLES, request.style)) throw new Error("style");
+  const found = await pin("table", async () => {
+    if (isPast(request)) return { error: "past" };
+    const result = await findTables(request);
+    if (result.offline) throw new Error("offline");
+    return result;
+  });
+  if (found.error || !found.list.length) {
+    const why = {
+      past: "השעה הזאת כבר עברה. מתי נוח לכם?",
+      location: "לא קיבלתי גישה למיקום. אפשר לאשר אותו בדפדפן, או לבחור עיר:"
+    }[found.error];
+    askDetails(msg, { ...request, where: found.error === "location" ? "תל אביב" : request.where, ...(found.error === "past" && { day: "", hour: "" }) }, why || `לא מצאתי באזור מקום שמתאים${request.style === "any" ? "" : ` לסגנון ״${BURGER_STYLES[request.style]}״`}. אפשר לשנות עיר או סגנון:`);
+    return false;
+  }
+  await indexReady;
+  proposeTables(msg, found, request);
+  return true;
+}
+
 /* ---------- copying an answer: its beginning, and a link to this very conversation ---------- */
 
 /**
@@ -608,7 +687,9 @@ function copyTextOf(msg, question) {
     return [line(el.querySelector("strong")), where].filter(Boolean).join(" · ");
   });
   const parts = [`🍔 שאלתי את בורגר-בוט של BURGERS.IL: ״${question}״`];
-  if (items.length) {
+  const proposal = msg.querySelector(".tb-ask strong");
+  if (proposal) parts.push([line(msg.querySelector("p")), `${line(proposal)} · ${line(msg.querySelector(".tb-where")).replace("📍", "").trim()}`].join("\n"));
+  else if (items.length) {
     parts.push(items.slice(0, COPY_ITEMS).map((t, i) => (items.length > 1 ? `${i + 1}. ${t}` : t)).join("\n"));
     const verdict = line(msg.querySelector(".chat-verdict"));
     if (verdict) parts.push(verdict);
@@ -666,6 +747,10 @@ async function ask(text, saved = null) {
   const wait = typing();
   const explain = EXPLAIN_RE.test(text.trim());
   try {
+    if (saved?.request || wantsTable(text)) {
+      failed = !(await tableReply(wait, text, q.place?.city, pin));
+      return;
+    }
     const subject = detectOpinion(text);
     if (subject) {
       await indexReady;
@@ -680,7 +765,7 @@ async function ask(text, saved = null) {
       return;
     }
     if (q.wants.greeting || q.wants.help) {
-      wait.innerHTML = `<p>אפשר לשאול אותי <strong>על העמוד</strong> (״מי מאחורי העמוד?״, ״כמה סרטונים יש?״, ״מה זו סדרת 30 הימים?״), <strong>על המבורגרים</strong> (״מה ההבדל בין סמאש לרגיל?״, ״איזו מידת עשייה?״) או <strong>לבקש המלצה</strong>. למשל: <em>״סמאש בחיפה״</em>, <em>״המבורגר כשר בירושלים״</em> או <em>״המבורגר מומלץ ביפן״</em>. אפשר גם לשאול על שם של מקום.</p>`;
+      wait.innerHTML = `<p>אפשר לשאול אותי <strong>על העמוד</strong> (״מי מאחורי העמוד?״, ״כמה סרטונים יש?״, ״מה זו סדרת 30 הימים?״), <strong>על המבורגרים</strong> (״מה ההבדל בין סמאש לרגיל?״, ״איזו מידת עשייה?״) או <strong>לבקש המלצה</strong>. למשל: <em>״סמאש בחיפה״</em>, <em>״שולחן ל-4 בתל אביב מחר ב-20:00״</em>, <em>״המבורגר כשר בירושלים״</em> או <em>״המבורגר מומלץ ביפן״</em>. אפשר גם לשאול על שם של מקום.</p>`;
       return;
     }
     if ((q.wants.popular || q.wants.newest) && !q.place && !q.keywords.length && !q.styles.length) {

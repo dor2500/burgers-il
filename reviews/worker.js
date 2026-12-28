@@ -8,6 +8,7 @@
  *   POST /report             {id, device}
  *   POST /chat               {turns: [{q, pins}]}   saves a conversation with the burger bot, answers { id }
  *   GET  /chat?id=           that conversation
+ *   POST /tables             {here, places}      how burger places take table bookings (tabit.js); nothing is stored
  *   GET  /admin              page for the site's owner; its calls need ADMIN_KEY
  *
  * A review is public at once. rules.js refuses links, contact details and abuse, and a review reported from
@@ -15,6 +16,7 @@
  * Of the visitor, only hashes are kept: of the random number in their browser, and of the day plus their address.
  */
 import { MAX_NAME, MAX_TEXT, TAGS, clean, problem } from "./rules.js";
+import { tables } from "./tabit.js";
 import ADMIN from "./admin.html";
 
 const REPORTS = 3;
@@ -86,6 +88,12 @@ export default {
     }
 
     if (request.headers.get("Origin") !== env.ORIGIN) return reply(403, { error: "origin" });
+    if (path === "/tables") {
+      const spot = (p) => p && typeof p.lat === "number" && typeof p.lng === "number" && p.lat > 29 && p.lat < 33.6 && p.lng > 34 && p.lng < 36;
+      const { here, places } = body;
+      if (!spot(here) || !Array.isArray(places) || places.length > 12 || !places.every((p) => spot(p) && typeof p.name === "string" && p.name.length <= 80)) return reply(400, { error: "places" });
+      return reply(200, await tables(places, here));
+    }
     if (path === "/chat") return saveChat(body, env, address, reply);
     if (typeof body.device !== "string" || !/^[\w-]{20,64}$/.test(body.device)) return reply(400, { error: "device" });
     const device = await hash(env, `device ${body.device}`);

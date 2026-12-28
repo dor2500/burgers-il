@@ -2469,3 +2469,82 @@ kbd {
 .chat-copy:hover {
   border-color: var(--bun-gold);
 }
+
+/* The bot's table finder (table.js) */
+.tb-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.tb-form label:first-child {
+  grid-column: 1 / -1;
+}
+
+.tb-form label > span {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.tb-form select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 10px;
+  border: 1px solid #71717a;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 1rem; /* below 16px, iPhones zoom in on focus */
+}
+
+.tb-go,
+.tb-acts > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tb-go,
+.chat-msg .tb-acts .tb-yes {
+  border-color: transparent;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #160b02;
+}
+
+.tb-go {
+  grid-column: 1 / -1;
+}
+
+.tb-ask {
+  outline: none;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.tb-where {
+  color: var(--text-secondary);
+}
+
+.tb-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+
+.tb-acts .tb-yes {
+  flex: 1 1 100%;
+}
