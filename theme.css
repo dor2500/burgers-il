@@ -2409,14 +2409,6 @@ kbd {
   line-height: 1.55;
 }
 
-.hero-host-link {
-  display: inline-block;
-  margin-top: 6px;
-  padding-block: 6px;
-  color: var(--cheese-glow);
-  font-weight: 700;
-}
-
 @media (max-width: 900px) {
   .hero-host {
     flex-basis: 100%;
