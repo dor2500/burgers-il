@@ -1,0 +1,19 @@
+/* Place pages (scripts/build-places.mjs), on top of guides.css. */
+.p-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.p-btn {
+  display: inline-block; padding: 13px 20px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--cream); color: var(--ink); font-weight: 700; text-decoration: none;
+}
+.p-btn:hover { border-color: #f59e0b; color: #fbbf24; }
+.p-wa { background: #14532d; border-color: rgba(74, 222, 128, .35); }
+.p-wa:hover { color: #86efac; border-color: #4ade80; }
+.p-media { display: grid; grid-template-columns: minmax(0, 315px) minmax(0, 1fr); gap: 28px; margin-top: 36px; align-items: start; }
+.p-media video, .p-media img {
+  display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover;
+  border-radius: 16px; border: 1px solid var(--line); background: var(--cream);
+}
+.p-hook { margin: 0 0 14px; font-size: 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .p-media { grid-template-columns: minmax(0, 1fr); }
+  .p-media video, .p-media img { max-width: 315px; }
+}

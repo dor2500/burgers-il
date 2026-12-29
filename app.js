@@ -4,6 +4,7 @@ import { canonicalCity, expandCities } from "./data/places-data.js";
 import { normalize } from "./search-core.js";
 import { isVisited, placeKey, toggleVisited } from "./visited.js";
 import { ratingChip, reviewsPanel } from "./reviews.js";
+import { PLACE_PAGES } from "./data/place-pages.js";
 
 const FAVORITES_KEY = "burgers_il_favorites_v1";
 const INSTAGRAM_PROFILE = "https://www.instagram.com/burgers.il/";
@@ -593,7 +594,7 @@ function createCardElement(item, staggerIndex = 0) {
         class="card-video"
         data-src="${escapeHtml(reel.teaser)}"
         poster="${escapeHtml(poster)}"
-        preload="metadata"
+        preload="none"
         muted
         playsinline
         disablepictureinpicture
@@ -662,6 +663,7 @@ function createCardElement(item, staggerIndex = 0) {
         <button type="button" class="btn-copy-link" aria-label="שתפו את ${escapeHtml(item.name)}" title="שתפו קישור למקום">
           ${ICONS.copy}
         </button>
+        <a class="btn-whatsapp-share" href="https://wa.me/?text=${encodeURIComponent(`${item.name}${item.city ? ` (${item.city})` : ""} 🍔 ${location.origin}${location.pathname}${PLACE_PAGES.has(item.id) ? `place/${item.id}/` : `#${item.id}`}`)}" target="_blank" rel="noopener noreferrer" aria-label="שלחו את ${escapeHtml(item.name)} בוואטסאפ" title="שלחו לחבר בוואטסאפ">${ICONS.whatsapp || "💬"}</a>
       </div>
     </div>
   `;
@@ -702,7 +704,7 @@ function createCardElement(item, staggerIndex = 0) {
   card.addEventListener("focusin", () => hover(true));
   card.addEventListener("focusout", () => hover(false));
   card.querySelector(".btn-copy-link").addEventListener("click", async () => {
-    const placeUrl = `${location.origin}${location.pathname}#${item.id}`;
+    const placeUrl = `${location.origin}${location.pathname}${PLACE_PAGES.has(item.id) ? `place/${item.id}/` : `#${item.id}`}`;
     if (navigator.share && !canHover) {
       try {
         await navigator.share({ title: `${item.name} — BURGERS.IL`, text: `${item.name} (${item.city}) 🍔`, url: placeUrl });

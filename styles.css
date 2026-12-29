@@ -4530,3 +4530,12 @@ body {
     animation: none !important;
   }
 }
+
+/* WhatsApp share on a place card, next to copy-link. */
+.btn-whatsapp-share {
+  width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px;
+  border: 1px solid rgba(74, 222, 128, .35); background: #14532d; color: #86efac;
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+}
+.btn-whatsapp-share:hover { filter: brightness(1.15); }
+.btn-whatsapp-share svg { width: 20px; height: 20px; }

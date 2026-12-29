@@ -5,7 +5,7 @@
  * guides inside index.html. Runs after every data build (scripts/process-run.sh).
  * Topic facts are checked by hand in data/topics.js; nothing here is invented.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { VIDEOS } from "../data/videos.js";
@@ -245,7 +245,11 @@ for (const g of guides) {
   mkdirSync(join(ROOT, "guides", g.slug), { recursive: true });
   writeFileSync(join(ROOT, "guides", g.slug, "index.html"), page(g));
 }
-const urls = [SITE, ...guides.map((g) => `${SITE}guides/${g.slug}/`)];
+const placeDir = join(ROOT, "place");
+const placeUrls = existsSync(placeDir)
+  ? readdirSync(placeDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `${SITE}place/${d.name}/`).sort()
+  : [];
+const urls = [SITE, ...guides.map((g) => `${SITE}guides/${g.slug}/`), ...placeUrls];
 writeFileSync(join(ROOT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${u}</loc><lastmod>${newest}</lastmod></url>`).join("\n")}
