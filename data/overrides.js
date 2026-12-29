@@ -8,6 +8,7 @@
  * Reels whose place could not be identified are left out on purpose and show their caption line.
  */
 export const OVERRIDES = {
+  "Dhh0DRixJJ0": ["מקדונלדס — פרק 2 בדירוג רשתות ההמבורגרים", "", "r"],
   "DgM1w-TRAWz": ["ששון — השיפודיה", "חיפה", "n"],
   "DgKRBn9RuTj": ["צ׳נטרו", "חדרה", ""],
   "DgFHaYgRzTK": ["כמה עלתה הסדרה? מאחורי הקלעים", "", ""],

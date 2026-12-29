@@ -17,7 +17,7 @@ export const CHAINS = [
   { id: "black", name: "בלאק", match: /בלאק(?! פריידיי)/, score: null, episode: null },
   { id: "shake", name: "שייק שאק", match: /שייק שאק/, score: null, episode: null },
   { id: "agadir", name: "אגאדיר", match: /אגאדיר/, score: null, episode: null },
-  { id: "mcdonalds", name: "מקדונלדס", match: /מקדונלדס/, score: null, episode: null },
+  { id: "mcdonalds", name: "מקדונלדס", match: /מקדונלדס/, score: 7.8, episode: "Dhh0DRixJJ0" },
   { id: "burgerking", name: "בורגר קינג", match: /בורגר קינג/, score: null, episode: null },
   { id: "ranch", name: "בורגר ראנץ׳", match: /בורגר ?ראנץ|בורגראנץ/, score: null, episode: null },
   { id: "ruben", name: "רובן", match: /(?<!המבורגר )רובן/, score: null, episode: null },

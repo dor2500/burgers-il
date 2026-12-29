@@ -248,6 +248,11 @@ await pool([...allCodes], jobs, async (code) => {
   const handles = parseHandles(caption);
   let tags = parseTags(caption);
   const auto = extractPlace(caption, transcript, handles);
+  // Episodes of the 13-part chain ranking ("פרק 2/13") are about Israeli chains: a passing "אמריקה" in the speech is not a location.
+  if (!OVERRIDES[code] && !curated && parseSeries(caption)?.of === 13) {
+    Object.assign(auto, { city: null, regionId: null });
+    if (!tags.includes("ranking")) tags.push("ranking");
+  }
   const known = !OVERRIDES[code] && !curated ? knownPlace(handles, auto.city) : null;
   if (known) {
     Object.assign(auto, { name: known.name, source: "handle" });
