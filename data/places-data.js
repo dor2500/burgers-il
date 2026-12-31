@@ -86,3 +86,24 @@ export function findCity(text) {
   }
   return null;
 }
+
+/** Every city named in the text, in the order they appear: "אשדוד ואשקלון" → [אשדוד, אשקלון]. */
+export function findCities(text) {
+  if (!text) return [];
+  let rest = String(text);
+  const hits = [];
+  for (const { city, region, re } of CITY_LIST) {
+    const m = re.exec(rest);
+    if (!m) continue;
+    hits.push({ at: m.index, city: CANONICAL_CITY[city] || city, region });
+    // Blank the match so a shorter city inside it (or the same city spelled twice) is not found again.
+    rest = rest.slice(0, m.index) + " ".repeat(m[0].length) + rest.slice(m.index + m[0].length);
+  }
+  const seen = new Set();
+  // "באזור אשדוד" is "in the area of Ashdod", not the town of Azor.
+  const withoutAzor = hits.length > 1 ? hits.filter((h) => h.city !== "אזור") : hits;
+  return withoutAzor
+    .sort((a, b) => a.at - b.at)
+    .filter((h) => !seen.has(h.city) && seen.add(h.city))
+    .map(({ city, region }) => ({ city, region }));
+}

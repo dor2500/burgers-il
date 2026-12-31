@@ -2604,6 +2604,11 @@ body {
   color: #facc15;
 }
 
+.chat-web-city {
+  margin: 0.9rem 0 0.2rem;
+  color: var(--accent, #f5a623);
+}
+
 .chat-web {
   margin: 6px 0 0;
   padding-inline-start: 22px;

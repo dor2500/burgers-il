@@ -5,7 +5,7 @@
  *  2. If the channel never covered it, falls back to open web map data (OpenStreetMap via
  *     Nominatim) and labels the result as NOT verified by the Burgerists jury.
  */
-import { CITY_REGIONS, findCity } from "./data/places-data.js";
+import { CITY_REGIONS, findCities, findCity } from "./data/places-data.js";
 import { VIDEOS } from "./data/videos.js";
 import { EXPLAIN_RE, computeStats, matchKnowledge } from "./chat-knowledge.js";
 import { detectOpinion, findPlaceVideos, summarizeVideo } from "./chat-opinion.js";
@@ -17,6 +17,7 @@ const STATS = computeStats(VIDEOS);
 const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 const MAX_LOCAL = 5;
 const MAX_WEB = 8;
+const MAX_PLACES = 4; // "אשדוד אשקלון": every city named in a question is searched, up to this many
 
 /* ---------------- query understanding ---------------- */
 
@@ -25,6 +26,7 @@ const STOPWORDS = new Set(
     `המבורגר המבורגרים בורגר בורגרים המבורגריה המבורגריות מומלץ מומלצת מומלצים מומלצות המלצה המלצות תמליץ תמליצו
      הכי טוב טובה טובים טובות איפה יש מה את לי אני רוצה מחפש מחפשת באזור באיזור של על עם או גם אפשר כדאי
      תגיד תגידי בבקשה מקום מקומות מסעדה מסעדות לאכול אוכל אכול שווה הטוב ביותר בעיר ב ל ה ו
+     היי הי שלום אהלן מישהו מישהי מכיר מכירה מכירים מכירות יודע יודעת יודעים יכול יכולים אזור איזור אזורים סביבה סביבת סביבות ליד קרוב קרובים קרובה חברים חבר׳ה גם
      סרטון סרטונים ריל רילס פרק פרקים נצפה נצפים נצפית נצפו צפיות פופולרי פופולריים פופולרית ויראלי ויראליים אהוב אהובים חדש חדשים חדשה אחרון אחרונים ביותר
      best burger burgers recommend recommended where in the a good place places restaurant food eat to find popular viral latest newest`
   ).split(" ")
@@ -67,19 +69,26 @@ const FOOD_RE = /המבורגר|בורגר|burger|סמאש|smash|אוכל|לאכ
 
 const ISRAEL_REGIONS = new Set(["north", "center", "jerusalem", "south"]);
 
-function findPlace(text) {
+/** Every place named in the question, in the order given: "אשדוד אשקלון" → both. */
+function findPlaces(text) {
   const lower = text.toLowerCase();
+  const found = [];
   for (const [en, he] of Object.entries(EN_PLACES)) {
-    if (new RegExp(`\\b${en}\\b`).test(lower)) return { ...(findCity(he) || { city: he, region: "international" }), raw: en };
+    if (new RegExp(`\\b${en}\\b`).test(lower)) found.push({ ...(findCity(he) || { city: he, region: "international" }), raw: en });
   }
-  const hit = findCity(text);
-  return hit ? { ...hit, raw: hit.city } : null;
+  const seen = new Set(found.map((p) => p.city));
+  for (const hit of findCities(text)) if (!seen.has(hit.city)) found.push({ ...hit, raw: hit.city });
+  return found.slice(0, MAX_PLACES);
 }
 
+/** "באשדוד ובאשקלון", "בחיפה, בנשר ובכרמיאל". */
+const joinHe = (list) => (list.length > 1 ? `${list.slice(0, -1).join(", ")} ו${list.at(-1)}` : list[0] || "");
+
 function understand(text) {
-  const place = findPlace(text);
+  const places = findPlaces(text);
+  const place = places[0] || null;
   const styles = STYLE_WORDS.filter(([re]) => re.test(text)).map(([, cat]) => cat);
-  const placeWords = new Set(normalize(place?.raw || "").split(" "));
+  const placeWords = new Set(places.flatMap((p) => normalize(p.raw).split(" ")));
   const keywords = normalize(text)
     .split(" ")
     .filter((w) => w.length > 1 && !STOPWORDS.has(w) && !STOPWORDS.has(stripPrefix(w)))
@@ -91,7 +100,7 @@ function understand(text) {
     greeting: /^\s*(היי|הי|שלום|אהלן|hello|hi|hey)[\s!.,]*$/i.test(text),
     help: /^\s*(עזרה|help|\?)\s*$/i.test(text)
   };
-  return { text, place, styles, keywords, wants };
+  return { text, place, places, styles, keywords, wants };
 }
 
 /* ---------------- 1. BURGERS.IL's own catalog ---------------- */
@@ -423,23 +432,66 @@ function videoCard(v) {
     </button>`;
 }
 
-function verifiedReply(q, videos, total) {
-  const where = q.place ? ` ב${esc(q.place.city)}` : "";
+function verifiedReply(q, videos, total, cities = q.place ? [q.place.city] : []) {
+  const where = cities.length ? ` ${joinHe(cities.map((c) => `ב${esc(c)}`))}` : "";
   const top = videos.map(videoCard).join("");
-  const more = total > MAX_LOCAL ? `<button type="button" class="chat-link" data-search="${esc(q.text)}">הצג את כל ${total} התוצאות באתר ←</button>` : "";
+  // "Show all on the site" searches one phrase, so it only makes sense for a single place.
+  const more = total > MAX_LOCAL && cities.length < 2 ? `<button type="button" class="chat-link" data-search="${esc(q.text)}">הצג את כל ${total} התוצאות באתר ←</button>` : "";
   return `
     <p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p>
     <p>מצאתי ${total === 1 ? "סרטון אחד" : `${total} סרטונים`} של הערוץ${where}:</p>
     <div class="chat-cards">${top}</div>${more}`;
 }
 
-function webReply(q, placeName, web) {
-  const google = `https://www.google.com/search?q=${encodeURIComponent(`best burger ${q.place?.raw || placeName}`)}`;
-  const warning = `
+const WEB_WARNING = `
     <div class="chat-warning" role="note">
       <strong>⚠️ מידע זה לא אומת על ידי חבר המושבעים של הבורגריסטים</strong>
       <span>BURGERS.IL עוד לא ביקרו כאן. הרשימה נלקחה מנתוני מפה פתוחים (OpenStreetMap) ויכולה להיות חלקית או לא עדכנית.</span>
     </div>`;
+
+function webItemsHtml(items) {
+  return items
+    .map(
+      (it) => `
+      <li class="chat-web-item">
+        <strong>${esc(it.name)}</strong>${it.nameEn ? ` <span dir="ltr" class="chat-web-en">${esc(it.nameEn)}</span>` : ""}
+        ${it.chain ? `<span class="chat-web-chain">רשת</span>` : ""}
+        <small>${esc([it.street, it.city].filter(Boolean).join(", "))}</small>
+        <span class="chat-web-links">
+          <a href="${link(it.maps)}" target="_blank" rel="noopener noreferrer">מפה</a>
+          ${it.website ? `<a href="${link(it.website)}" target="_blank" rel="noopener noreferrer">אתר</a>` : ""}
+          <a href="${link(it.osm)}" target="_blank" rel="noopener noreferrer">OSM</a>
+        </span>
+      </li>`
+    )
+    .join("");
+}
+
+/** Several cities asked at once: one list per city under a single warning. `parts`: [{ city, web }]. */
+function webMultiReply(parts, hasLocal) {
+  const names = parts.map((p) => p.city);
+  const google = `https://www.google.com/search?q=${encodeURIComponent(`best burger ${names.join(" ")}`)}`;
+  const intro = hasLocal
+    ? `${joinHe(names.map((n) => `ב${esc(n)}`))} עוד אין סרטון של BURGERS.IL, אז חיפשתי ברשת:`
+    : `BURGERS.IL עוד לא סיקרו ${joinHe(names.map((n) => `את ${esc(n)}`))}, אז חיפשתי ברשת:`;
+  const sections = parts
+    .map(
+      ({ city, web }) => `
+      <p class="chat-web-city"><strong>${esc(city)}</strong></p>
+      ${web.items?.length ? `<ol class="chat-web">${webItemsHtml(web.items)}</ol>` : `<p class="chat-hint">לא מצאתי ב${esc(city)} המבורגריות בנתוני המפה הפתוחים.</p>`}`
+    )
+    .join("");
+  return `
+    <p>${intro}</p>
+    ${WEB_WARNING}
+    ${sections}
+    <a class="chat-link" href="${google}" target="_blank" rel="noopener noreferrer">עוד תוצאות בגוגל ←</a>
+    <p class="chat-hint">היו שם? שלחו המלצה ל-<a href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer" dir="ltr">@burgers.il</a> 🍔</p>`;
+}
+
+function webReply(q, placeName, web) {
+  const google = `https://www.google.com/search?q=${encodeURIComponent(`best burger ${q.place?.raw || placeName}`)}`;
+  const warning = WEB_WARNING;
   if (!web.items.length) {
     return `
       <p>לא מצאתי אצל BURGERS.IL סרטון ${q.place ? `מ${esc(q.place.city)}` : "על זה"}, וגם בנתוני המפה הפתוחים אין המבורגריות מתויגות באזור.</p>
@@ -729,7 +781,7 @@ function addCopy(msg, turn) {
   msg.appendChild(btn);
 }
 
-let lastPlace = null;
+let lastPlaces = [];
 
 /** `saved`: the pins of a turn from a copied conversation; the view then starts at the question, not at the answer's end. */
 async function ask(text, saved = null) {
@@ -742,8 +794,11 @@ async function ask(text, saved = null) {
   const q = understand(text);
   let failed = false;
   // Follow-ups like "ומה עם כשר?" keep the place from the previous question.
-  if (!q.place && lastPlace && (q.styles.length || /^\s*(ו|ומה|ואם|ויש|and)/.test(text))) q.place = lastPlace;
-  if (q.place) lastPlace = q.place;
+  if (!q.place && lastPlaces.length && (q.styles.length || /^\s*(ו|ומה|ואם|ויש|and)/.test(text))) {
+    q.places = lastPlaces;
+    q.place = lastPlaces[0];
+  }
+  if (q.places.length) lastPlaces = q.places;
   const wait = typing();
   const explain = EXPLAIN_RE.test(text.trim());
   try {
@@ -784,14 +839,37 @@ async function ask(text, saved = null) {
 
     await indexReady;
     const onTopic = Boolean(q.place || q.styles.length || FOOD_RE.test(text));
+    const many = q.places.length > 1; // "אשדוד אשקלון": look in each city, not just the first
     const found = await pin("hits", () => {
-      const hits = searchCatalog(q).filter(({ entry }) => onTopic || (q.keywords.length && q.keywords.every((w) => hasWord(entry.name, w))));
-      return { ids: hits.slice(0, MAX_LOCAL).map(({ entry }) => entry.v.id), total: hits.length };
+      const keep = ({ entry }) => onTopic || (q.keywords.length && q.keywords.every((w) => hasWord(entry.name, w)));
+      const groups = many ? q.places : [q.place];
+      const perPlace = groups.map((p) => searchCatalog({ ...q, place: p }).filter(keep));
+      // Take turns between the cities, so one big city does not push the other out of the answer.
+      const merged = [];
+      const seen = new Set();
+      for (let i = 0; perPlace.some((l) => i < l.length); i++) {
+        for (const l of perPlace) {
+          if (l[i] && !seen.has(l[i].entry.v.id)) {
+            seen.add(l[i].entry.v.id);
+            merged.push(l[i]);
+          }
+        }
+      }
+      return {
+        ids: merged.slice(0, many ? MAX_LOCAL + 3 : MAX_LOCAL).map(({ entry }) => entry.v.id),
+        total: merged.length,
+        ...(many && {
+          cities: groups.filter((_, i) => perPlace[i].length).map((p) => p.city),
+          missing: groups.filter((_, i) => !perPlace[i].length).map((p) => p.city)
+        })
+      };
     });
+    const missing = found.missing || [];
+    const local = found.total ? verifiedReply(q, byIds(found.ids), Number(found.total), found.cities || (q.place ? [q.place.city] : [])) : "";
     // Off-topic words can still appear somewhere in 900 transcripts; without a food/place cue,
     // only trust matches on a place's own name ("ויטרינה", "דיקסי").
-    if (found.total) {
-      wait.innerHTML = verifiedReply(q, byIds(found.ids), Number(found.total));
+    if (found.total && !missing.length) {
+      wait.innerHTML = local;
       return;
     }
 
@@ -809,6 +887,21 @@ async function ask(text, saved = null) {
           ${wiki.url ? `<a class="chat-link" href="${link(wiki.url)}" target="_blank" rel="noopener noreferrer">לערך המלא ←</a>` : ""}`;
         return;
       }
+    }
+
+    if (many) {
+      // Cities the channel never visited (or all of them) are looked up on the web, one by one.
+      const names = missing.length ? missing : q.places.map((p) => p.city);
+      wait.innerHTML = `${local}<p>בודק ברשת ${joinHe(names.map((n) => `ב${esc(n)}`))}…</p>`;
+      wait.appendChild(typing());
+      const web = await pin("web", async () => {
+        const parts = [];
+        for (const city of names) parts.push({ city, web: await searchWeb(city).catch(() => null) });
+        if (parts.every((p) => !p.web)) throw new Error("offline");
+        return { parts: parts.map(({ city, web }) => ({ city, web: web || { items: [] } })) };
+      });
+      wait.innerHTML = local + webMultiReply(web.parts, Boolean(found.total));
+      return;
     }
 
     const placeName = q.place?.city || q.keywords.join(" ");
