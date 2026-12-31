@@ -69,6 +69,9 @@ const FOOD_RE = /המבורגר|בורגר|burger|סמאש|smash|אוכל|לאכ
 
 const ISRAEL_REGIONS = new Set(["north", "center", "jerusalem", "south"]);
 
+/** Openers of questions that are about something else than finding a burger: they go to a general web search. */
+const GENERAL_Q = /^\s*(כמה|מתי|למה|מדוע|האם|איך|מהו|מהי|מה זה|מה זאת|מה ההבדל|what is|why|how|when)(?=\s|$)/i;
+
 /** Every place named in the question, in the order given: "אשדוד אשקלון" → both. */
 function findPlaces(text) {
   const lower = text.toLowerCase();
@@ -275,21 +278,73 @@ async function searchWeb(placeName) {
   return result;
 }
 
-/* ---------------- 3. Wikipedia, for general "what is…" questions (unverified) ---------------- */
+/* ---------------- 3. Wikipedia + general web, for any other question (unverified) ---------------- */
 
-async function searchWikipedia(question) {
-  const term = normalize(question)
-    .split(" ")
-    .filter((w) => !STOPWORDS.has(w) && !/^(מה|זה|זאת|מהו|מהי|למה|איך|האם|הסבר|what|is|why|how)$/.test(w))
-    .join(" ");
-  if (!term) return null;
-  const search = await fetchJson(
-    `https://he.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch=${encodeURIComponent(term)}`
-  );
-  const title = search?.query?.search?.[0]?.title;
-  if (!title) return null;
-  const page = await fetchJson(`https://he.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
-  return page?.extract ? { title: page.title, extract: page.extract, url: page.content_urls?.desktop?.page } : null;
+const QUESTION_WORDS = /^(מה|זה|זאת|מהו|מהי|למה|איך|האם|הסבר|מי|מתי|כמה|איפה|מדוע|תגיד|תסביר|what|is|why|how|who|when|where)$/;
+
+/** Up to `limit` Hebrew Wikipedia articles that fit the question, each with its summary. */
+async function searchWikipedia(question, limit = 3) {
+  const words = String(question).replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter(Boolean);
+  const content = words.filter((w) => !STOPWORDS.has(normalize(w)) && !QUESTION_WORDS.test(w));
+  const attempts = [...new Set([content.join(" "), words.join(" "), content.slice(0, 2).join(" ")])].filter(Boolean);
+  for (const term of attempts) {
+    const search = await fetchJson(
+      `https://he.wikipedia.org/w/api.php?action=query&list=search&srlimit=${limit}&format=json&origin=*&srsearch=${encodeURIComponent(term)}`
+    );
+    const titles = (search?.query?.search || []).map((r) => r.title);
+    if (!titles.length) continue;
+    const pages = await Promise.all(
+      titles.map((t) => fetchJson(`https://he.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(t)}`).catch(() => null))
+    );
+    const good = pages
+      .filter((p) => p?.extract && p.type !== "disambiguation")
+      .map((p) => ({ title: p.title, extract: p.extract, url: p.content_urls?.desktop?.page }));
+    if (good.length) return good;
+  }
+  return [];
+}
+
+const shorten = (text, max) => (text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, "")}…` : text);
+
+/**
+ * Any question the channel's videos cannot answer: look it up (Wikipedia, and the map when it may be a place's name)
+ * and always hand over a ready Google search, so the visitor is never left with "no answer".
+ */
+async function generalAnswer(text, pin, { keywords = [], explain = false, intro = "" } = {}) {
+  const data = await pin("general", async () => {
+    const name = keywords.join(" ");
+    const asName = !explain && keywords.length > 0 && keywords.length <= 3;
+    const [wiki, places] = await Promise.all([
+      searchWikipedia(text).catch(() => []),
+      asName
+        ? searchPlaceByName(name)
+            .then((r) => r.items.filter((it) => normalize(it.name).split(" ").some((w) => keywords.some((k) => hasWord(w, k) || hasWord(k, w)))))
+            .catch(() => [])
+        : []
+    ]);
+    return { wiki, places };
+  });
+  const wiki = Array.isArray(data.wiki) ? data.wiki : data.wiki ? [data.wiki] : [];
+  const places = data.places || [];
+  const google = `https://www.google.com/search?q=${encodeURIComponent(text)}`;
+  const sources = [wiki.length && "ויקיפדיה", places.length && "OpenStreetMap"].filter(Boolean).join(" ו");
+  const [first, ...rest] = wiki;
+  const main = first
+    ? `<p>🔎 חיפשתי ברשת. הנה מה שמצאתי בוויקיפדיה (לתשובה מדויקת יותר יש למטה חיפוש בגוגל):</p><p><strong>${esc(first.title)}</strong></p><p>${esc(shorten(first.extract, 480))}</p>${first.url ? `<a class="chat-link" href="${link(first.url)}" target="_blank" rel="noopener noreferrer">לערך המלא ←</a>` : ""}`
+    : "";
+  const related = rest.length
+    ? `<p class="chat-hint">עוד ערכים קשורים:</p><ol class="chat-web">${rest
+        .map((w) => `<li class="chat-web-item"><strong>${esc(w.title)}</strong><small>${esc(shorten(w.extract, 140))}</small>${w.url ? `<span class="chat-web-links"><a href="${link(w.url)}" target="_blank" rel="noopener noreferrer">ויקיפדיה</a></span>` : ""}</li>`)
+        .join("")}</ol>`
+    : "";
+  const mapped = places.length
+    ? `<p class="chat-hint">מקומות בשם הזה במפה:</p><ol class="chat-web">${webItemsHtml(places.slice(0, 5))}</ol>`
+    : "";
+  const warning = sources
+    ? `<div class="chat-warning" role="note"><strong>⚠️ מידע זה לא אומת על ידי חבר המושבעים של הבורגריסטים</strong><span>מקור: ${sources}. אני בורגר-בוט, אז על המבורגרים אפשר לסמוך עליי יותר 😉</span></div>`
+    : "";
+  const empty = sources ? "" : `<p>חיפשתי ברשת על ״${esc(shorten(text, 60))}״ ולא מצאתי תקציר מסודר. הכנתי לכם חיפוש בגוגל, ואפשר גם לנסח את השאלה אחרת.</p>`;
+  return `${intro}${main}${empty}${warning}${related}${mapped}<a class="chat-link" href="${google}" target="_blank" rel="noopener noreferrer">חיפוש בגוגל ←</a>`;
 }
 
 /* ---------------- UI ---------------- */
@@ -392,7 +447,7 @@ function buildUi() {
   addMessage(
     "bot",
     `<p>היי! אני <strong>בורגר-בוט</strong> 🍔</p>
-     <p>אפשר לשאול אותי על העמוד, על המבורגרים, לבקש שאמצא ואזמין לכם שולחן, או לבקש המלצה בכל מקום בעולם. קודם אבדוק בכל ${VIDEOS.length} הסרטונים של BURGERS.IL (כולל מה שנאמר בהם), ואם הערוץ עוד לא היה שם, אחפש ברשת ואסמן בבירור שזה מידע לא מאומת.</p>`
+     <p>אפשר לשאול אותי על העמוד, על המבורגרים, לבקש שאמצא ואזמין לכם שולחן, או לבקש המלצה בכל מקום בעולם. קודם אבדוק בכל ${VIDEOS.length} הסרטונים של BURGERS.IL (כולל מה שנאמר בהם), ואם הערוץ עוד לא היה שם, אחפש ברשת ואסמן בבירור שזה מידע לא מאומת. אפשר גם לשאול אותי כל דבר אחר, ואחפש לכם את התשובה.</p>`
   );
 }
 
@@ -460,7 +515,7 @@ function webItemsHtml(items) {
         <span class="chat-web-links">
           <a href="${link(it.maps)}" target="_blank" rel="noopener noreferrer">מפה</a>
           ${it.website ? `<a href="${link(it.website)}" target="_blank" rel="noopener noreferrer">אתר</a>` : ""}
-          <a href="${link(it.osm)}" target="_blank" rel="noopener noreferrer">OSM</a>
+          ${it.osm ? `<a href="${link(it.osm)}" target="_blank" rel="noopener noreferrer">OSM</a>` : ""}
         </span>
       </li>`
     )
@@ -508,7 +563,7 @@ function webReply(q, placeName, web) {
         <span class="chat-web-links">
           <a href="${link(it.maps)}" target="_blank" rel="noopener noreferrer">מפה</a>
           ${it.website ? `<a href="${link(it.website)}" target="_blank" rel="noopener noreferrer">אתר</a>` : ""}
-          <a href="${link(it.osm)}" target="_blank" rel="noopener noreferrer">OSM</a>
+          ${it.osm ? `<a href="${link(it.osm)}" target="_blank" rel="noopener noreferrer">OSM</a>` : ""}
         </span>
       </li>`
     )
@@ -519,14 +574,6 @@ function webReply(q, placeName, web) {
     <ol class="chat-web">${list}</ol>
     <a class="chat-link" href="${google}" target="_blank" rel="noopener noreferrer">עוד תוצאות בגוגל ←</a>
     <p class="chat-hint">היו שם? שלחו המלצה ל-<a href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer" dir="ltr">@burgers.il</a> 🍔</p>`;
-}
-
-/** Polite "not my field" answer for questions unrelated to burgers, the channel or the site. */
-function offTopicReply(text) {
-  return `
-    <p>🙈 על זה אין לי אפשרות לעזור. אני <strong>בורגר-בוט</strong>, ואני יודע לענות רק על <strong>המבורגרים</strong>, על <strong>הסרטונים של BURGERS.IL</strong> ועל <strong>האתר</strong>.</p>
-    <p>אפשר לשאול אותי למשל: <em>״סמאש בחיפה״</em>, <em>״מה אתה חושב על דיקסי?״</em>, <em>״מה ההבדל בין סמאש לרגיל?״</em> או <em>״מה אפשר לעשות באתר?״</em></p>
-    <p class="chat-hint">אם ״${esc(text.slice(0, 40))}״ זה שם של מסעדה, שאלו ״מה אתה חושב על …?״ ואבדוק אם יש עליה סרטון.</p>`;
 }
 
 const MAX_OPINION_VIDEOS = 3;
@@ -580,9 +627,11 @@ async function opinionReply(subject, pin) {
     )
     .join("");
   if (!web.items.length && !FOOD_RE.test(subject)) {
-    // Not a place the channel or the map knows: probably not a restaurant at all.
-    return `<p>לא מצאתי סרטון של BURGERS.IL על <strong>${esc(subject)}</strong>, וגם לא מסעדה בשם הזה.</p>
-      <p>🙈 אני יודע לחוות דעה רק על מקומות ש-BURGERS.IL ביקרו בהם (על סמך מה שנאמר בסרטונים), על המבורגרים ועל האתר.</p>`;
+    // Not a place the channel or the map knows: probably not a restaurant at all, so search for it as a general question.
+    return generalAnswer(subject, pin, {
+      keywords: [],
+      intro: `<p>לא מצאתי סרטון של BURGERS.IL על <strong>${esc(subject)}</strong>, אז חיפשתי ברשת:</p>`
+    });
   }
   return `
     <p>לא מצאתי סרטון של BURGERS.IL על <strong>${esc(subject)}</strong>, אז אין לי דעה מבוססת עליו 🤷‍♂️</p>
@@ -839,6 +888,11 @@ async function ask(text, saved = null) {
 
     await indexReady;
     const onTopic = Boolean(q.place || q.styles.length || FOOD_RE.test(text));
+    // "כמה שעות טיסה לרומא": a city in a question that is not about food is still a general question.
+    if (GENERAL_Q.test(text.trim()) && !FOOD_RE.test(text) && !q.styles.length) {
+      wait.innerHTML = await generalAnswer(text, pin, { keywords: q.keywords, explain: true });
+      return;
+    }
     const many = q.places.length > 1; // "אשדוד אשקלון": look in each city, not just the first
     const found = await pin("hits", () => {
       const keep = ({ entry }) => onTopic || (q.keywords.length && q.keywords.every((w) => hasWord(entry.name, w)));
@@ -873,20 +927,10 @@ async function ask(text, saved = null) {
       return;
     }
 
-    if (!onTopic) {
-      wait.innerHTML = offTopicReply(text);
+    if (!q.place) {
+      // Not about a place the channel or the map can help with: search the web for it instead of giving up.
+      wait.innerHTML = await generalAnswer(text, pin, { keywords: q.keywords, explain });
       return;
-    }
-
-    if (explain && !q.place) {
-      const wiki = await pin("wiki", () => searchWikipedia(text));
-      if (wiki) {
-        wait.innerHTML = `
-          <p><strong>${esc(wiki.title)}</strong></p><p>${esc(wiki.extract)}</p>
-          <div class="chat-warning" role="note"><strong>⚠️ מידע זה לא אומת על ידי חבר המושבעים של הבורגריסטים</strong><span>מקור: ויקיפדיה.</span></div>
-          ${wiki.url ? `<a class="chat-link" href="${link(wiki.url)}" target="_blank" rel="noopener noreferrer">לערך המלא ←</a>` : ""}`;
-        return;
-      }
     }
 
     if (many) {
@@ -904,11 +948,7 @@ async function ask(text, saved = null) {
       return;
     }
 
-    const placeName = q.place?.city || q.keywords.join(" ");
-    if (!placeName) {
-      wait.innerHTML = `<p>לא מצאתי סרטון שמתאים לזה 🤔 נסו לציין עיר או מדינה, למשל <em>״סמאש בתל אביב״</em>.</p>`;
-      return;
-    }
+    const placeName = q.place.city;
     if (q.place && ISRAEL_REGIONS.has(q.place.region) && q.styles.length) {
       // Israel is the channel's home turf: say so before going to the web.
       wait.innerHTML = `<p>אין אצל BURGERS.IL סרטון ${esc(q.styles.join(" + "))} ב${esc(q.place.city)}, בודק ברשת…</p>`;
