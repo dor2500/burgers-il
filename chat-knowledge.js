@@ -4,6 +4,8 @@
  * Each entry: patterns (any match counts), a weight, and an answer (HTML string or fn(stats) → HTML).
  */
 
+import { CHAINS } from "./data/chains.js";
+
 const fmtDate = (iso) => {
   if (!iso) return "";
   const [y, m] = iso.split("-").map(Number);
@@ -69,10 +71,17 @@ export const KNOWLEDGE = [
   },
   {
     id: "chains",
-    patterns: [/דירוג (כל )?הרשתות|אתגר|(איזו|מה|מי) (היא )?ה?רשת.*(הכי|תנצח)|סדרה ה?חדשה/],
-    answer: () => `
-      <p>🍔 <strong>דירוג הרשתות</strong> הוא האתגר החדש של העמוד: רועי טועם ומדרג 13 רשתות המבורגרים בישראל, המבורגר אחד בכל פרק, עם ציון מספרי בסוף. הפרק הראשון נקבע ל-28.12.2026 בשעה 12:00.</p>
-      <p>את הדירוג ואת הניחוש שלכם תמצאו ב<a href="#chains">דירוג הרשתות</a> בראש האתר.</p>`
+    patterns: [/דירוג (כל )?הרשתות|אתגר|(איזו|מה|מי) (היא )?ה?רשת.*(הכי|תנצח|מוביל|ראשון)|סדרה ה?חדשה|טבלת הרשתות/],
+    answer: () => {
+      const scored = CHAINS.filter((c) => c.score != null).sort((a, b) => b.score - a.score);
+      const board = scored.length
+        ? `<p>כרגע בדירוג: ${scored.map((c, i) => `<strong>${i + 1}. ${c.name}</strong> (${c.score}/10)`).join(" · ")}.</p>`
+        : "";
+      return `
+      <p>🍔 <strong>דירוג הרשתות</strong> הוא האתגר החדש של העמוד: רועי טועם ומדרג 13 רשתות המבורגרים בישראל, המבורגר אחד בכל פרק, עם ציון מספרי בסוף.</p>
+      ${board}
+      <p>את הדירוג המלא ואת הניחוש שלכם תמצאו ב<a href="#chains">דירוג הרשתות</a> בראש האתר.</p>`;
+    }
   },
   {
     id: "contest",
@@ -224,7 +233,10 @@ export const KNOWLEDGE = [
   },
   {
     id: "home",
-    patterns: [/איך (מכינים|להכין|עושים)|מתכון|בבית|recipe|at home/i],
+    patterns: [
+      /(?:איך (?:מכינים|להכין|עושים)|מתכון|recipe).*(?:ה?מבורגר|קציצ|סמאש|בורגר|burger|patty)/i,
+      /(?:ה?מבורגר|קציצ|סמאש|בורגר|burger).*(?:בבית|at home)/i
+    ],
     answer: () => `
       <p>👨‍🍳 <strong>המבורגר ביתי, הטיפים החשובים:</strong></p>
       <ol>
@@ -235,6 +247,13 @@ export const KNOWLEDGE = [
         <li>לקלות את הלחמנייה ולתת לקציצה לנוח דקה</li>
       </ol>
       <p>לסמאש: כדור בשר, נייר אפייה מעליו, ולמעוך חזק עם מרית ברגע שהוא נוגע במחבת.</p>`
+  },
+  {
+    id: "near-me",
+    patterns: [/(?:המבורגר|בורגר|אוכל|מסעד|איפה).*(?:קרוב אלי|לידי|בסביבה שלי|ליד הבית)/, /^(?:קרוב אליי?|לידי)\s*\??$/],
+    answer: () => `
+      <p>📍 רוצים המבורגר קרוב אליכם? פתחו את <a href="#burger-map">מפת ההמבורגרים</a> ולחצו על <strong>״קרוב אליי״</strong> כדי לראות את כל המקומות ש-BURGERS.IL ביקרו בהם לידכם.</p>
+      <p class="chat-hint">רוצים להזמין שולחן באזור? כתבו לי למשל <em>״שולחן ל-2 קרוב אליי הערב ב-20:00״</em>.</p>`
   },
   {
     id: "thanks",
@@ -255,5 +274,15 @@ export function matchKnowledge(text) {
   return best;
 }
 
+/** A question asking for a specific chain's score/rank in the 13-chain series. */
+export function matchChainScore(text) {
+  if (!/ציון|קיבל|קיבלה|קיבלו|ניקוד|מקום|דירוג|פרק/.test(text)) return null;
+  const chain = CHAINS.find((c) => c.match.test(text));
+  if (!chain) return null;
+  const scored = CHAINS.filter((c) => c.score != null).sort((a, b) => b.score - a.score);
+  const rank = chain.score != null ? scored.findIndex((c) => c.id === chain.id) + 1 : 0;
+  return { chain, rank, scoredCount: scored.length };
+}
+
 /** Questions that are clearly "explain something", not "find me a place". */
-export const EXPLAIN_RE = /^(מה (זה|זאת|ההבדל)|מהו|מהי|למה|איך|מדוע|האם|הסבר|what is|why|how|explain)/i;
+export const EXPLAIN_RE = /^(מה (זה|זאת|ההבדל)|מהו|מהי|למה|איך|מדוע|האם(?! יש)|הסבר|what is|why|how|explain)/i;

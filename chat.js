@@ -7,7 +7,7 @@
  */
 import { CITY_REGIONS, findCities, findCity } from "./data/places-data.js";
 import { VIDEOS } from "./data/videos.js";
-import { EXPLAIN_RE, computeStats, matchKnowledge } from "./chat-knowledge.js";
+import { EXPLAIN_RE, computeStats, matchChainScore, matchKnowledge } from "./chat-knowledge.js";
 import { detectOpinion, findPlaceVideos, summarizeVideo } from "./chat-opinion.js";
 import { API } from "./reviews.js";
 import { STYLES as BURGER_STYLES, booking, findTables, inIsrael, isPast, isWhole, readRequest, requestForm, summary, wantsTable } from "./table.js";
@@ -27,6 +27,7 @@ const STOPWORDS = new Set(
      הכי טוב טובה טובים טובות איפה יש מה את לי אני רוצה מחפש מחפשת באזור באיזור של על עם או גם אפשר כדאי
      תגיד תגידי בבקשה מקום מקומות מסעדה מסעדות לאכול אוכל אכול שווה הטוב ביותר בעיר ב ל ה ו
      היי הי שלום אהלן מישהו מישהי מכיר מכירה מכירים מכירות יודע יודעת יודעים יכול יכולים אזור איזור אזורים סביבה סביבת סביבות ליד קרוב קרובים קרובה חברים חבר׳ה גם
+     איזה איזו אילו באיזה באיזו האם אשמח תן תני תנו תביא תביאו תחפש חפש מצא תמצא תראה תציג לראות לצפות למצוא לכם לנו שלו שלה שלהם שלך שלכם כזה כזאת כאלה הזה הזאת האלה ממש באמת אולי כל שיש שבו אשר ישראל בישראל בארץ הארץ רועי אכל טעם ביקר עמוד העמוד ערוץ הערוץ אתר האתר עוד משהו עכשיו היום כרגע אפשר צריך
      סרטון סרטונים ריל רילס פרק פרקים נצפה נצפים נצפית נצפו צפיות פופולרי פופולריים פופולרית ויראלי ויראליים אהוב אהובים חדש חדשים חדשה אחרון אחרונים ביותר
      best burger burgers recommend recommended where in the a good place places restaurant food eat to find popular viral latest newest`
   ).split(" ")
@@ -37,9 +38,11 @@ const STYLE_WORDS = [
   [/סמאש|smash/i, "סמאש בורגר"],
   [/כשר|kosher/i, "כשר"],
   [/טבעונ|צמחונ|vegan|vegetarian/i, "טבעוני / צמחוני"],
+  [/ללא גלוטן|נטול גלוטן|גלוטן|צליאק|gluten[- ]?free/i, "ללא גלוטן"],
   [/דיינר|diner/i, "דיינר"],
   [/קריספי|צ׳יקן|צ'יקן|chicken/i, "קריספי צ׳יקן"],
   [/פודטראק|food ?truck/i, "פודטראק"],
+  [/חו["״']?ל|בחו["״']?ל|abroad/i, "חו״ל"],
   [/רשת|רשתות|chain/i, "רשת"]
 ];
 
@@ -64,13 +67,19 @@ const COUNTRY_CITY = {
   קפריסין: "Limassol", מרוקו: "Marrakesh", אנגליה: "London", בריטניה: "London", הולנד: "Amsterdam", בלגיה: "Brussels"
 };
 
-/** Words that make a question about food / burgers (anything else without a place is off-topic). */
-const FOOD_RE = /המבורגר|בורגר|burger|סמאש|smash|אוכל|לאכול|מסעד|דיינר|צ['׳]יפס|גבינ|צ['׳]דר|בשר|בקר|קציצ|רוטב|כשר|טבעונ|צמחונ|קריספי|צ['׳]יקן|עוף|נאגטס|כנפיים|בייקון|וואגיו|אנטריקוט|לחמני|שווארמה|פיצה|סושי|קינוח|גלידה|סופגני|שייק|food|restaurant|fries|cheese|beef|chicken|steak/i;
+/** Words that make a question about burgers / food (anything else without a place or video cue is off-topic). */
+const FOOD_RE = /המבורגר|בורגר|burger|סמאש|smash|אוכל|לאכול|מסעד|דיינר|צ['׳]יפס|גבינ|צ['׳]דר|בשר|בקר|קציצ|רוטב|רטב|כשר|טבעונ|צמחונ|קריספי|צ['׳]יקן|עוף|נאגטס|כנפיים|בייקון|וואגיו|אנטריקוט|אסאדו|בריסקט|לחמני|בריוש|חלפיניו|כמהין|איולי|מיונז|קטשופ|חרדל|ברביקיו|ריבת בצל|חמוצ|ביצת עין|טבעות בצל|פוטטו|פלנצ['׳]ה|גריל|מידת עשייה|מידות עשייה|מדיום|וול דאן|רייר|תוספ|סניף|תפריט|ארוחה|מנה|טעים|רעב|קלוריות|גלוטן|נטול|צליאק|פודטראק|מק ?רויאל|ביג ?מק|וופר|שווארמה|פיצה|סושי|קינוח|גלידה|סופגני|שייק|מילקשייק|בירה|טאקו|כריך|סנדוויץ|סמבוסק|בורקס|קרואסון|דונאט|עוגי|מתכון|food|restaurant|fries|cheese|beef|chicken|steak|patty|bun|brioche|toppings|sauce|calories|recipe|grill|wagyu|diner/i;
+
+/** Words that make a question about the channel's videos or the site itself. */
+const VIDEO_RE = /סרטון|סרטונים|ריל|רילס|פרק|פרקים|ערוץ|עמוד|אתר|טיזר|רועי|בורגריסט|burgers\.?il|סדרת|דירוג|צפיות|לייק|תגובות|ביקורת|סקירה|השוואה|נצפ|ויראל|פופולר|פוסט|אינסטגרם|טיקטוק|יוטיוב|ווא?טסאפ|ווא?צאפ|מפה|הגרלה|קרב|חם מהגריל|שולחן|הזמנ|video|reel|episode|channel|review|teaser|site/i;
 
 const ISRAEL_REGIONS = new Set(["north", "center", "jerusalem", "south"]);
 
-/** Openers of questions that are about something else than finding a burger: they go to a general web search. */
-const GENERAL_Q = /^\s*(כמה|מתי|למה|מדוע|האם|איך|מהו|מהי|מה זה|מה זאת|מה ההבדל|what is|why|how|when)(?=\s|$)/i;
+/** Openers of questions that are about something else (not burgers/videos) even when they mention a city name. */
+const NON_FOOD_Q = /^\s*(כמה|מתי|למה|מדוע|האם|איך|מי|מהו|מהי|מה זה|מה זאת|מה ההבדל|מה השעה|מה מזג|מה הטמפרטורה|what is|why|how|when|who)(?=\s|$)/i;
+
+/** Questions asking for a definition/recipe/fact about a burger topic rather than a video list. */
+const FACT_Q = /^(?:מה (?:זה|זאת|ההבדל)|מהו|מהי|למה|איך|מדוע|האם|הסבר|כמה (?:קלוריות|שומן|חלבון|גרם|זמן)|what is|why|how|explain)(?=\s|$)/i;
 
 /** Every place named in the question, in the order given: "אשדוד אשקלון" → both. */
 function findPlaces(text) {
@@ -141,7 +150,7 @@ function placeScore(entry, place, idx) {
   return 0;
 }
 
-function searchCatalog(q) {
+function searchCatalog(q, { anyKeyword = false } = {}) {
   const results = [];
   for (const entry of CATALOG) {
     const idx = searchIndex?.[entry.v.id];
@@ -152,7 +161,9 @@ function searchCatalog(q) {
       const tagged =
         entry.cats.includes(style) ||
         (style === "סמאש בורגר" && entry.tags.includes("smash")) ||
-        (style === "כשר" && entry.tags.includes("kosher"));
+        (style === "כשר" && entry.tags.includes("kosher")) ||
+        (style === "טבעוני / צמחוני" && (entry.tags.includes("vegan") || entry.tags.includes("vegetarian"))) ||
+        (style === "ללא גלוטן" && entry.tags.includes("glutenfree"));
       if (!tagged) {
         score = 0;
         break;
@@ -161,17 +172,31 @@ function searchCatalog(q) {
     }
     if (!score) continue;
 
+    let kwHits = 0;
     for (const word of q.keywords) {
-      if (hasWord(entry.name, word)) score += 60;
-      else if (hasWord(entry.city, word)) score += 40;
-      else if (idx && hasWord(idx.caption, word)) score += 20;
-      else if (idx && hasWord(idx.speech, word)) score += 8;
-      else {
+      const year = /^202\d$/.test(stripPrefix(word)) ? stripPrefix(word) : "";
+      if (year && (entry.v.reel?.uploadDate || "").startsWith(year)) {
+        score += 40;
+        kwHits++;
+      } else if (hasWord(entry.name, word)) {
+        score += 60;
+        kwHits++;
+      } else if (hasWord(entry.city, word)) {
+        score += 40;
+        kwHits++;
+      } else if (idx && hasWord(idx.caption, word)) {
+        score += 20;
+        kwHits++;
+      } else if (idx && hasWord(idx.speech, word)) {
+        score += 8;
+        kwHits++;
+      } else if (!anyKeyword) {
         score = 0;
         break;
       }
     }
-    if (!score) continue;
+    if (!score || (anyKeyword && q.keywords.length && !kwHits)) continue;
+    if (anyKeyword) score += kwHits * 25;
 
     // The question is about burgers: prefer actual place reviews over rankings / desserts.
     if (entry.nonBurger) score -= 45;
@@ -286,7 +311,8 @@ const QUESTION_WORDS = /^(מה|זה|זאת|מהו|מהי|למה|איך|האם|ה
 async function searchWikipedia(question, limit = 3) {
   const words = String(question).replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter(Boolean);
   const content = words.filter((w) => !STOPWORDS.has(normalize(w)) && !QUESTION_WORDS.test(w));
-  const attempts = [...new Set([content.join(" "), words.join(" "), content.slice(0, 2).join(" ")])].filter(Boolean);
+  const bare = words.filter((w) => !QUESTION_WORDS.test(w)).map((w) => stripPrefix(normalize(w)));
+  const attempts = [...new Set([content.join(" "), bare.join(" "), words.join(" "), content.slice(0, 2).join(" ")])].filter(Boolean);
   for (const term of attempts) {
     const search = await fetchJson(
       `https://he.wikipedia.org/w/api.php?action=query&list=search&srlimit=${limit}&format=json&origin=*&srsearch=${encodeURIComponent(term)}`
@@ -310,7 +336,7 @@ const shorten = (text, max) => (text.length > max ? `${text.slice(0, max).replac
  * Any question the channel's videos cannot answer: look it up (Wikipedia, and the map when it may be a place's name)
  * and always hand over a ready Google search, so the visitor is never left with "no answer".
  */
-async function generalAnswer(text, pin, { keywords = [], explain = false, intro = "" } = {}) {
+async function generalAnswer(text, pin, { keywords = [], explain = false, intro = "", isVideo = false } = {}) {
   const data = await pin("general", async () => {
     const name = keywords.join(" ");
     const asName = !explain && keywords.length > 0 && keywords.length <= 3;
@@ -343,7 +369,11 @@ async function generalAnswer(text, pin, { keywords = [], explain = false, intro 
   const warning = sources
     ? `<div class="chat-warning" role="note"><strong>⚠️ מידע זה לא אומת על ידי חבר המושבעים של הבורגריסטים</strong><span>מקור: ${sources}. אני בורגר-בוט, אז על המבורגרים אפשר לסמוך עליי יותר 😉</span></div>`
     : "";
-  const empty = sources ? "" : `<p>חיפשתי ברשת על ״${esc(shorten(text, 60))}״ ולא מצאתי תקציר מסודר. הכנתי לכם חיפוש בגוגל, ואפשר גם לנסח את השאלה אחרת.</p>`;
+  const empty = sources
+    ? ""
+    : isVideo
+      ? `<p>לא מצאתי סרטון שתואם בדיוק לניסוח הזה. אפשר לנסות מילה אחרת מתוך הסרטון, או לחפש בגוגל:</p>`
+      : `<p>חיפשתי ברשת על ״${esc(shorten(text, 60))}״ ולא מצאתי תקציר מסודר. הכנתי לכם חיפוש בגוגל, ואפשר גם לנסח את השאלה אחרת.</p>`;
   return `${intro}${main}${empty}${warning}${related}${mapped}<a class="chat-link" href="${google}" target="_blank" rel="noopener noreferrer">חיפוש בגוגל ←</a>`;
 }
 
@@ -447,7 +477,7 @@ function buildUi() {
   addMessage(
     "bot",
     `<p>היי! אני <strong>בורגר-בוט</strong> 🍔</p>
-     <p>אפשר לשאול אותי על העמוד, על המבורגרים, לבקש שאמצא ואזמין לכם שולחן, או לבקש המלצה בכל מקום בעולם. קודם אבדוק בכל ${VIDEOS.length} הסרטונים של BURGERS.IL (כולל מה שנאמר בהם), ואם הערוץ עוד לא היה שם, אחפש ברשת ואסמן בבירור שזה מידע לא מאומת. אפשר גם לשאול אותי כל דבר אחר, ואחפש לכם את התשובה.</p>`
+     <p>אפשר לשאול אותי על העמוד, על המבורגרים, לבקש שאמצא ואזמין לכם שולחן, או לבקש המלצה בכל מקום בעולם. קודם אבדוק בכל ${VIDEOS.length} הסרטונים של BURGERS.IL (כולל מה שנאמר בהם), ואם הערוץ עוד לא היה שם, אחפש ברשת ואסמן בבירור שזה מידע לא מאומת.</p>`
   );
 }
 
@@ -576,6 +606,14 @@ function webReply(q, placeName, web) {
     <p class="chat-hint">היו שם? שלחו המלצה ל-<a href="https://www.instagram.com/burgers.il/" target="_blank" rel="noopener noreferrer" dir="ltr">@burgers.il</a> 🍔</p>`;
 }
 
+/** Polite "not my field" answer for questions unrelated to burgers, the channel's videos or the site. */
+function offTopicReply(text) {
+  return `
+    <p>🙈 על זה אין לי אפשרות לעזור. אני <strong>בורגר-בוט</strong>, ואני יודע לענות רק על <strong>המבורגרים</strong>, על <strong>הסרטונים של BURGERS.IL</strong> ועל <strong>האתר</strong>.</p>
+    <p>אפשר לשאול אותי למשל: <em>״סמאש בחיפה״</em>, <em>״מה אתה חושב על דיקסי?״</em>, <em>״מה ההבדל בין סמאש לרגיל?״</em> או <em>״מה אפשר לעשות באתר?״</em></p>
+    <p class="chat-hint">אם ״${esc(text.slice(0, 40))}״ זה שם של מסעדה, שאלו ״מה אתה חושב על …?״ ואבדוק אם יש עליה סרטון.</p>`;
+}
+
 const MAX_OPINION_VIDEOS = 3;
 /** "Burger-meter": the video's overall impression as 1–5 burgers. */
 const BURGER_METER = { great: 5, good: 4, mixed: 3, bad: 2 };
@@ -626,10 +664,22 @@ async function opinionReply(subject, pin) {
         <span class="chat-web-links"><a href="${link(it.maps)}" target="_blank" rel="noopener noreferrer">מפה</a>${it.website ? `<a href="${link(it.website)}" target="_blank" rel="noopener noreferrer">אתר</a>` : ""}</span></li>`
     )
     .join("");
-  if (!web.items.length && !FOOD_RE.test(subject)) {
-    // Not a place the channel or the map knows: probably not a restaurant at all, so search for it as a general question.
+  if (!web.items.length && !FOOD_RE.test(subject) && !VIDEO_RE.test(subject)) {
+    // Not a place the channel or the map knows, and not about burgers/videos: stay in scope.
+    return `<p>לא מצאתי סרטון של BURGERS.IL על <strong>${esc(subject)}</strong>, וגם לא מסעדה בשם הזה.</p>
+      <p>🙈 אני יודע לענות רק על <strong>המבורגרים</strong>, על <strong>הסרטונים של BURGERS.IL</strong> ועל <strong>האתר</strong>.</p>`;
+  }
+  if (!web.items.length) {
+    const known = matchKnowledge(subject);
+    if (known) return typeof known.entry.answer === "function" ? known.entry.answer(STATS) : known.entry.answer;
+    const words = normalize(subject).split(" ").filter((w) => w.length > 1 && !STOPWORDS.has(w));
+    const matches = words.length ? searchCatalog({ place: null, styles: [], keywords: words }).slice(0, MAX_LOCAL) : [];
+    if (matches.length) {
+      return `<p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p><p>לא מצאתי סקירה ייעודית על <strong>${esc(subject)}</strong>, אבל הנה סרטונים שמזכירים את הנושא:</p><div class="chat-cards">${matches.map(({ entry }) => videoCard(entry.v)).join("")}</div>`;
+    }
     return generalAnswer(subject, pin, {
-      keywords: [],
+      keywords: words,
+      isVideo: VIDEO_RE.test(subject),
       intro: `<p>לא מצאתי סרטון של BURGERS.IL על <strong>${esc(subject)}</strong>, אז חיפשתי ברשת:</p>`
     });
   }
@@ -842,12 +892,17 @@ async function ask(text, saved = null) {
   const mine = addMessage("user", `<p dir="auto">${esc(text)}</p>`);
   const q = understand(text);
   let failed = false;
-  // Follow-ups like "ומה עם כשר?" keep the place from the previous question.
-  if (!q.place && lastPlaces.length && (q.styles.length || /^\s*(ו|ומה|ואם|ויש|and)/.test(text))) {
+  const isBurgerOrVideo = Boolean(q.styles.length || FOOD_RE.test(text) || VIDEO_RE.test(text));
+  const nonFoodQuestion = !isBurgerOrVideo && NON_FOOD_Q.test(text.trim());
+  const isFollowUp =
+    /^\s*(ו|ומה|ואם|ויש|ומה עם|מה עם|גם|שם|ו?ב?אזור|and)\b/.test(text) ||
+    (q.styles.length && !q.keywords.length && text.trim().split(/\s+/).length <= 2 && !q.styles.includes("חו״ל"));
+  // Follow-ups like "ומה עם כשר?" or "וכשר?" keep the place from the previous on-topic question.
+  if (!q.place && lastPlaces.length && isFollowUp) {
     q.places = lastPlaces;
     q.place = lastPlaces[0];
   }
-  if (q.places.length) lastPlaces = q.places;
+  if (q.places.length && !nonFoodQuestion) lastPlaces = q.places;
   const wait = typing();
   const explain = EXPLAIN_RE.test(text.trim());
   try {
@@ -868,36 +923,60 @@ async function ask(text, saved = null) {
       wait.innerHTML = typeof known.entry.answer === "function" ? known.entry.answer(STATS) : known.entry.answer;
       return;
     }
+    const chainHit = matchChainScore(text);
+    if (chainHit) {
+      const { chain, rank, scoredCount } = chainHit;
+      const ep = chain.episode ? VIDEO_BY_ID.get(chain.episode) : null;
+      const older = ep ? [] : VIDEOS.filter((v) => v.reel?.teaser && chain.match.test(v.name)).slice(0, 3);
+      const cards = ep ? [ep] : older;
+      const status =
+        chain.score != null
+          ? `<p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p><p>🍔 בדירוג הרשתות: <strong>${esc(chain.name)}</strong> קיבלה ציון <strong>${chain.score}/10</strong> (מקום ${rank} מתוך ${scoredCount} שנבדקו עד עכשיו).</p>`
+          : `<p>🍔 <strong>${esc(chain.name)}</strong> היא אחת מ-13 הרשתות באתגר ״דירוג הרשתות״, והפרק שלה עוד לא עלה (או שעוד לא הוזן לו ציון).</p>`;
+      wait.innerHTML = `${status}${cards.length ? `<div class="chat-cards">${cards.map(videoCard).join("")}</div>` : ""}<p><a class="chat-link" href="#chains">לטבלת דירוג הרשתות ←</a></p>`;
+      return;
+    }
     if (q.wants.greeting || q.wants.help) {
       wait.innerHTML = `<p>אפשר לשאול אותי <strong>על העמוד</strong> (״מי מאחורי העמוד?״, ״כמה סרטונים יש?״, ״מה זו סדרת 30 הימים?״), <strong>על המבורגרים</strong> (״מה ההבדל בין סמאש לרגיל?״, ״איזו מידת עשייה?״) או <strong>לבקש המלצה</strong>. למשל: <em>״סמאש בחיפה״</em>, <em>״שולחן ל-4 בתל אביב מחר ב-20:00״</em>, <em>״המבורגר כשר בירושלים״</em> או <em>״המבורגר מומלץ ביפן״</em>. אפשר גם לשאול על שם של מקום.</p>`;
       return;
     }
-    if ((q.wants.popular || q.wants.newest) && !q.place && !q.keywords.length && !q.styles.length) {
+    const wantsOldest =
+      VIDEO_RE.test(text) &&
+      /הראשון|הכי ישן|ישנים|התחלה|oldest|first/i.test(text) &&
+      q.keywords.every((w) => /^(?:ה?ראשונ|ה?ישנ|ה?התחל|oldest|first)/.test(w));
+    if ((wantsOldest || ((q.wants.popular || q.wants.newest) && !q.keywords.length)) && !q.place && !q.styles.length) {
       const list = byIds(await pin("top", () => [...VIDEOS]
         .filter((v) => !v.categories.includes("לא רק המבורגרים") && v.named)
         .sort((a, b) =>
           q.wants.popular
             ? (b.reel?.views || 0) - (a.reel?.views || 0)
-            : (b.reel?.uploadDate || "").localeCompare(a.reel?.uploadDate || "")
+            : wantsOldest
+              ? (a.reel?.uploadDate || "").localeCompare(b.reel?.uploadDate || "")
+              : (b.reel?.uploadDate || "").localeCompare(a.reel?.uploadDate || "")
         )
         .slice(0, MAX_LOCAL)
         .map((v) => v.id)));
-      wait.innerHTML = `<p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p><p>${q.wants.popular ? "הסרטונים הכי נצפים בערוץ" : "הסרטונים החדשים בערוץ"}:</p><div class="chat-cards">${list.map(videoCard).join("")}</div>`;
+      const heading = q.wants.popular ? "הסרטונים הכי נצפים בערוץ" : wantsOldest ? "הסרטונים הראשונים בערוץ" : "הסרטונים החדשים בערוץ";
+      wait.innerHTML = `<p class="chat-verified">✅ נבדק ע״י BURGERS.IL</p><p>${heading}:</p><div class="chat-cards">${list.map(videoCard).join("")}</div>`;
       return;
     }
 
     await indexReady;
-    const onTopic = Boolean(q.place || q.styles.length || FOOD_RE.test(text));
-    // "כמה שעות טיסה לרומא": a city in a question that is not about food is still a general question.
-    if (GENERAL_Q.test(text.trim()) && !FOOD_RE.test(text) && !q.styles.length) {
+    const onTopic = Boolean(q.place || isBurgerOrVideo);
+    if (isBurgerOrVideo && FACT_Q.test(text.trim()) && !q.place && !VIDEO_RE.test(text)) {
       wait.innerHTML = await generalAnswer(text, pin, { keywords: q.keywords, explain: true });
       return;
     }
     const many = q.places.length > 1; // "אשדוד אשקלון": look in each city, not just the first
     const found = await pin("hits", () => {
-      const keep = ({ entry }) => onTopic || (q.keywords.length && q.keywords.every((w) => hasWord(entry.name, w)));
+      const allowByTopic = isBurgerOrVideo || (Boolean(q.place) && !nonFoodQuestion);
+      const keep = ({ entry }) => allowByTopic || (q.keywords.length && q.keywords.every((w) => hasWord(entry.name, w)));
       const groups = many ? q.places : [q.place];
-      const perPlace = groups.map((p) => searchCatalog({ ...q, place: p }).filter(keep));
+      let perPlace = groups.map((p) => searchCatalog({ ...q, place: p }).filter(keep));
+      // If multi-word search is too strict, relax to matching any keyword while keeping the place & style.
+      if (perPlace.every((l) => !l.length) && q.keywords.length > 1 && allowByTopic && !FACT_Q.test(text.trim())) {
+        perPlace = groups.map((p) => searchCatalog({ ...q, place: p }, { anyKeyword: true }).filter(keep));
+      }
       // Take turns between the cities, so one big city does not push the other out of the answer.
       const merged = [];
       const seen = new Set();
@@ -927,9 +1006,14 @@ async function ask(text, saved = null) {
       return;
     }
 
+    if (!onTopic || nonFoodQuestion) {
+      wait.innerHTML = offTopicReply(text);
+      return;
+    }
+
     if (!q.place) {
-      // Not about a place the channel or the map can help with: search the web for it instead of giving up.
-      wait.innerHTML = await generalAnswer(text, pin, { keywords: q.keywords, explain });
+      // Burger or video question with no matching video: look it up in Wikipedia / OpenStreetMap + Google.
+      wait.innerHTML = await generalAnswer(text, pin, { keywords: q.keywords, explain, isVideo: VIDEO_RE.test(text) });
       return;
     }
 
