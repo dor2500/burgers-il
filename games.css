@@ -123,6 +123,11 @@
   transition: transform 0.25s var(--ease-out), border-color 0.2s;
 }
 
+/* The newest game gets a whole row, so the other six stay in even rows. */
+.arc-grid .is-featured {
+  grid-column: 1 / -1;
+}
+
 .arc-card canvas,
 .arc-art {
   display: block;
@@ -947,6 +952,26 @@
   text-decoration: underline;
   text-underline-offset: 4px;
   cursor: pointer;
+}
+
+@media (min-width: 761px) {
+  .is-featured .arc-card {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+  }
+
+  .is-featured .arc-card-body {
+    justify-content: center;
+    padding-inline: 28px;
+  }
+
+  .is-featured .arc-card-body strong {
+    font-size: 1.6rem;
+  }
+
+  .is-featured .arc-card-body .arc-card-best {
+    margin-top: 0;
+  }
 }
 
 /* ---------- Small screens ---------- */
