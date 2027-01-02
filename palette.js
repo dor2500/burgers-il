@@ -62,6 +62,7 @@ const actions = [
   { icon: "💬", label: "שאלו את בורגר-בוט", hint: "צ׳אט", run: click("#ask-bot-btn") },
   { icon: "🗺️", label: "למפה", hint: "המפה ליד הרשימה", run: () => document.getElementById("burger-map")?.scrollIntoView({ behavior: "smooth" }) },
   { icon: "📍", label: "קרוב אליי", hint: "המקומות הקרובים", run: click(".xmap-near") },
+  { icon: "🚀", label: "כיפת בורגר", hint: "משחק טילים", run: () => fire("burgers:game", "missiles") },
   { icon: "🗼", label: "מגדל ההמבורגר", hint: "משחק", run: () => fire("burgers:game", "tower") },
   { icon: "👨‍🍳", label: "מטבח בלחץ", hint: "משחק", run: () => fire("burgers:game", "kitchen") },
   { icon: "♨️", label: "אש על הגריל", hint: "משחק", run: () => fire("burgers:game", "grill") },

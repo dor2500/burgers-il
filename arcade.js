@@ -18,6 +18,12 @@ const esc = (s) =>
 
 const GAMES = [
   {
+    id: "missiles", name: "כיפת בורגר", hue: 255, goals: [500, 1500, 3500], featured: true, load: () => import("./games/missiles.js"),
+    blurb: "טילי קטשופ וחרדל נופלים על ההמבורגרייה. ירו קציצות ויירטו אותם באוויר!",
+    how: ["לחצו על השמיים, קצת לפני הבקבוק, כדי לשגר לשם קציצה.", "פיצוץ שתופס כמה בקבוקים ביחד שווה הרבה יותר.", "פגעו בצ׳יפס המעופף: הוא מחזיר המבורגר אבוד או נותן קציצות בלי הגבלה."],
+    keys: "חצים לכיוון, רווח לירי"
+  },
+  {
     id: "tower", name: "מגדל ההמבורגר", hue: 22, goals: [25, 60, 120], load: () => import("./games/tower.js"),
     blurb: "כמה גבוה תצליחו לבנות לפני שהכול נופל?",
     how: ["השכבה הבאה מתנדנדת מעל ההמבורגר. לחצו כדי להפיל אותה.", "מה שבולט החוצה נחתך, והמגדל נהיה צר יותר.", "שלוש הנחות מושלמות ברצף מרחיבות אותו בחזרה."],
@@ -61,7 +67,7 @@ const MEDALS = [
   { name: "זהב", cls: "gold" }
 ];
 const RANKS = [
-  [0, "שוטף כלים"], [2, "אחראי צ׳יפס"], [5, "איש גריל"], [9, "סו־שף"], [13, "שף ראשי"], [18, "אגדת המבורגרים"]
+  [0, "שוטף כלים"], [2, "אחראי צ׳יפס"], [5, "איש גריל"], [9, "סו־שף"], [13, "שף ראשי"], [21, "אגדת המבורגרים"]
 ];
 const medalOf = (game, score) => game.goals.filter((g) => score >= g).length; // 0–3
 const medalHtml = (level) => (level ? `<span class="medal medal--${MEDALS[level - 1].cls}" title="מדליית ${MEDALS[level - 1].name}"></span>` : "");
@@ -110,6 +116,41 @@ function paint(canvas, id) {
   const ctx = canvas.getContext("2d");
   ctx.scale(2, 2);
   const scene = {
+    missiles() {
+      [[66, 84, "#dc2626", 0.35], [254, 58, "#facc15", -0.3]].forEach(([x, y, color, a]) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-a);
+        const g = ctx.createLinearGradient(0, -110, 0, 0);
+        g.addColorStop(0, "rgba(255,255,255,0)");
+        g.addColorStop(1, color);
+        ctx.fillStyle = g;
+        ctx.fillRect(-8, -110, 16, 100);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(-14, -36, 28, 46, 7);
+        ctx.fill();
+        ctx.fillStyle = "rgba(0,0,0,.35)";
+        ctx.fillRect(-14, -20, 28, 12);
+        ctx.fillStyle = "#fffbeb";
+        ctx.beginPath();
+        ctx.moveTo(-10, 10);
+        ctx.lineTo(10, 10);
+        ctx.lineTo(2, 30);
+        ctx.lineTo(-2, 30);
+        ctx.fill();
+        ctx.restore();
+      });
+      const f = ctx.createRadialGradient(160, 62, 0, 160, 62, 44);
+      f.addColorStop(0, "#fffbeb");
+      f.addColorStop(0.5, "#fde047");
+      f.addColorStop(1, "rgba(249,115,22,.35)");
+      ctx.fillStyle = f;
+      ctx.beginPath();
+      ctx.arc(160, 62, 44, 0, 7);
+      ctx.fill();
+      drawBurger(ctx, ["patty", "cheese", "lettuce"], 160, 196, 104);
+    },
     tower() {
       ctx.translate(160, 204);
       ctx.rotate(-0.04);
@@ -219,7 +260,7 @@ const gridEl = section.querySelector(".arc-grid");
 
 gridEl.innerHTML = GAMES.map(
   (g) => `
-  <li>
+  <li${g.featured ? ' class="is-featured"' : ""}>
     <button type="button" class="arc-card" data-game="${g.id}" style="--hue:${g.hue}">
       <canvas aria-hidden="true"></canvas>
       <span class="arc-card-body">
@@ -244,7 +285,7 @@ function paintSection() {
   const next = RANKS.find(([need]) => need > points);
   section.querySelector(".arc-rank-name").textContent = rank[1];
   section.querySelector(".arc-rank-next").textContent = next ? `עוד ${next[0] - points} נקודות מדליה לדרגת ${next[1]}` : "אספתם את כל מדליות הזהב!";
-  section.querySelector(".arc-rank-bar span").style.transform = `scaleX(${points / 18})`;
+  section.querySelector(".arc-rank-bar span").style.transform = `scaleX(${points / (GAMES.length * 3)})`;
 
   const d = daily();
   const streak = save.daily.last === dayKey() || save.daily.last === yesterday() ? save.daily.streak : 0;
